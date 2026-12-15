@@ -2,14 +2,15 @@
 # install.sh copies this to ~/.openjarvis/config.toml.
 
 [engine]
-default = "cloud"          # Claude via ANTHROPIC_API_KEY
+default = "cloud"          # Gemini via GEMINI_API_KEY (or Claude via ANTHROPIC_API_KEY)
 
 [engine.ollama]
 # host = "http://localhost:11434"
 
 [intelligence]
-default_model = "claude-opus-5-5"   # cheaper: "claude-sonnet-5-5"
-fallback_model = ""                  # e.g. "qwen3.5:2b" if Ollama is installed
+default_model = "gemini-2.5-flash"   # free tier. With billing: "gemini-pro-latest". Or "claude-opus-5-5"
+fallback_model = "gemini-3.1-flash-lite"
+max_tokens = 32768                 # room for thinking + whole files
 
 [agent]
 default_agent = "orchestrator"      # multi-turn tool-calling agent
@@ -21,7 +22,7 @@ enabled = [
   "think", "file_read", "file_write", "apply_patch", "shell_exec",
   "code_interpreter", "repl", "calculator",
   "web_search", "http_request",
-  "browser_navigate", "browser_click", "browser_type", "browser_extract",
+  "browser_navigate", "browser_type", "browser_extract",
   "browser_screenshot", "browser_axtree",
   "git_status", "git_diff", "git_log", "git_commit",
   "pdf_extract",

@@ -13,7 +13,11 @@ export PATH="$HOME/.local/bin:$PATH"
 if [ ! -d "$OJ_DIR/.git" ]; then
   git clone --depth 1 https://github.com/open-jarvis/OpenJarvis.git "$OJ_DIR"
 fi
-(cd "$OJ_DIR" && uv sync --extra inference-cloud --extra browser)
+(cd "$OJ_DIR" && uv sync --extra inference-cloud --extra inference-google --extra browser)
+
+# Fix: Gemini can return a candidate with no parts (e.g. MAX_TOKENS); don't crash.
+sed -i.bak 's/parts = getattr(candidates\[0\].content, "parts", \[\])$/parts = getattr(candidates[0].content, "parts", None) or []/' \
+  "$OJ_DIR/src/openjarvis/engine/cloud.py"
 
 mkdir -p "$HOME/.openjarvis"
 cp "$REPO_DIR/jarvis/config.toml" "$HOME/.openjarvis/config.toml"
@@ -28,4 +32,4 @@ exec uv run --quiet --project "$OJ_DIR" jarvis "\$@"
 EOF
 chmod +x "$BIN_DIR/jarvis"
 
-echo "JARVIS installed. Set ANTHROPIC_API_KEY, then run: jarvis"
+echo "JARVIS installed. Set GEMINI_API_KEY (or ANTHROPIC_API_KEY), then run: jarvis"

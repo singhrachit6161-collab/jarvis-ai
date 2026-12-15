@@ -1,14 +1,14 @@
 # JARVIS
 
 A futuristic personal AI assistant built on [OpenJarvis](https://github.com/open-jarvis/OpenJarvis),
-powered by Claude. Give it a command — design a landing page, build an app,
+powered by Google Gemini (or Claude). Give it a command — design a landing page, build an app,
 research a topic, fix a bug — and it plans, uses tools (files, shell, code,
 web, browser, git), verifies the result and reports back.
 
 ## Files
 
 - `jarvis/SOUL.md` — JARVIS's personality and working rules.
-- `jarvis/config.toml` — OpenJarvis config: Claude model, orchestrator agent, tools.
+- `jarvis/config.toml` — OpenJarvis config: Gemini model, orchestrator agent, tools.
 - `install.sh` — installs OpenJarvis and applies the two files above.
 
 ## Install
@@ -17,7 +17,7 @@ web, browser, git), verifies the result and reports back.
 git clone https://github.com/singhrachit6161-collab/jarvis-ai.git
 cd jarvis-ai
 bash install.sh
-export ANTHROPIC_API_KEY=sk-ant-...   # from console.anthropic.com
+export GEMINI_API_KEY=...             # from aistudio.google.com (or ANTHROPIC_API_KEY for Claude)
 jarvis
 ```
 
@@ -32,8 +32,9 @@ jarvis ask -y "Design a futuristic landing page for a coffee shop as index.html"
 ## Customize
 
 - Personality: edit `jarvis/SOUL.md`, then re-run `install.sh`.
-- Model: in `jarvis/config.toml`, `default_model = "claude-opus-5-5"` (most capable)
-  or `"claude-sonnet-5-5"` (cheaper).
+- Model: in `jarvis/config.toml`, `default_model = "gemini-2.5-flash"` works on Gemini's
+  free tier. With billing enabled, `"gemini-pro-latest"` is stronger. For Claude, set
+  `"claude-opus-5-5"` and `ANTHROPIC_API_KEY`.
 - Free local model instead: install [Ollama](https://ollama.com), `ollama pull qwen3.5:4b`,
   and set `[engine] default = "ollama"` and `default_model = "qwen3.5:4b"`.
   Small local models are much weaker at design and coding.
