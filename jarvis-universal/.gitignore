@@ -22,3 +22,7 @@ pubspec.lock.bak
 **/android/key.properties
 *.jks
 *.keystore
+
+# database backups (contain personal data)
+backups/
+*.dump

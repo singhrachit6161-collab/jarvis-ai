@@ -3,10 +3,12 @@ Secrets are written only to the .env file (never printed). Re-running keeps exis
 
 from __future__ import annotations
 
+import getpass
 import re
 import secrets
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = ROOT / ".env.example"
@@ -23,6 +25,43 @@ def read(path: Path) -> dict[str, str]:
     return out
 
 
+def local_url(host: str, port: str, password: str, name: str = "jarvis", user: str = "postgres") -> str:
+    auth = f"{user}:" + quote(password, safe="") if password else user
+    return f"postgresql://{auth}@{host}:{port}/{name}"
+
+
+def can_connect(url: str) -> str | None:
+    """Try the server's maintenance database; returns an error message or None."""
+    try:
+        import asyncio
+        import asyncpg
+    except ImportError:
+        return None  # checked later by apply_migrations.py
+    async def probe() -> None:
+        conn = await asyncpg.connect(url.rsplit("/", 1)[0] + "/postgres", timeout=8)
+        await conn.close()
+    try:
+        asyncio.run(probe())
+        return None
+    except Exception as e:  # noqa: BLE001 - shown to the user
+        return f"{type(e).__name__}: {e}"
+
+
+def ask_local_url() -> str:
+    print("PostgreSQL must be installed and running on this PC (see docs/INSTALL.md).")
+    host = input("Host [localhost]: ").strip() or "localhost"
+    port = input("Port [5432]: ").strip() or "5432"
+    for _ in range(3):
+        pw = getpass.getpass("Password of the PostgreSQL user 'postgres' (not shown): ")
+        url = local_url(host, port, pw)
+        err = can_connect(url)
+        if err is None:
+            print("Connected to PostgreSQL.")
+            return url
+        print(f"Could not connect: {err}")
+    sys.exit("Giving up. Check that PostgreSQL is running and the password is right, then run this again.")
+
+
 def main() -> None:
     existing = read(TARGET)
     values = dict(existing)
@@ -34,10 +73,10 @@ def main() -> None:
 
     if not existing.get("DATABASE_URL") or "YOUR_" in existing.get("DATABASE_URL", ""):
         print("\nDatabase")
-        print("  1) Supabase (recommended): paste the connection string from Supabase > Project Settings > Database")
-        print("  2) Local PostgreSQL on this PC")
-        choice = input("Choose 1 or 2 [2]: ").strip() or "2"
-        if choice == "1":
+        print("  1) PostgreSQL on this PC (default; your data stays on this computer)")
+        print("  2) Supabase: paste the connection string from Supabase > Project Settings > Database")
+        choice = input("Choose 1 or 2 [1]: ").strip() or "1"
+        if choice == "2":
             url = input("Supabase connection string (postgresql://...): ").strip()
             ref = re.search(r"([a-z0-9]{20})\.supabase\.co|postgres\.([a-z0-9]{20})", url)
             values["DATABASE_URL"] = url
@@ -46,9 +85,7 @@ def main() -> None:
             values["SUPABASE_URL"] = f"https://{project}.supabase.co"
             values["SUPABASE_ANON_KEY"] = input("Supabase publishable (anon) key: ").strip()
         else:
-            pw = input("Local PostgreSQL password for user 'postgres': ").strip()
-            values["DATABASE_URL"] = f"postgresql://postgres:{pw}@localhost:5432/jarvis" if pw else \
-                "postgresql://postgres@localhost:5432/jarvis"
+            values["DATABASE_URL"] = ask_local_url()
             values["AUTH_MODE"] = "local"
 
     lines = []

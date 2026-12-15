@@ -8,7 +8,7 @@ your confirmation when it is sensitive.
 - **Free core.** The local brain is Ollama (Qwen3). Speech runs locally with faster-whisper and Piper. Gemini, Groq and
   OpenRouter are optional fallbacks, and each has a free tier.
 - **Hindi and English.** Hindi, English and Hinglish are detected and answered in the same language, by text or voice.
-- **Your data.** Data lives in Supabase/PostgreSQL with row-level security, so each user can only ever read their own rows.
+- **Your data.** Data lives in PostgreSQL on your own PC (or optionally Supabase), with row-level security, so each user can only ever read their own rows. `backup_db.bat` backs it up.
   Memory can be viewed, deleted, cleared and exported from the app.
 
 ```
@@ -24,7 +24,7 @@ your confirmation when it is sensitive.
             │ voice · auto- │        │ chat orchestration · realtime hub   │
             │ mation · logs │        └──────────────┬──────────────────────┘
             └───────────────┘                       │ RLS (role "authenticated")
-                                         Supabase / PostgreSQL
+                                         PostgreSQL (this PC) or Supabase
 ```
 
 ## Folders
@@ -46,10 +46,11 @@ your confirmation when it is sensitive.
 ## Quick start (Windows)
 
 ```bat
-setup_windows.bat                 :: Python packages, .env with generated secrets, database tables; asks before big downloads
+setup_windows.bat                 :: checks PostgreSQL, Python packages, .env with generated secrets, database tables; asks before big downloads
 run_backend.bat                   :: the server on http://127.0.0.1:8000  (add "lan" to reach it from your phone on home Wi-Fi)
 run_desktop.bat                   :: desktop agent + desktop app
 build_android.bat https://your-server        :: Android APK
+backup_db.bat                     :: back up the database (backup_db.bat restore FILE to restore)
 ```
 
 Full instructions, the SDKs you need and model sizes are in [docs/INSTALL.md](docs/INSTALL.md).

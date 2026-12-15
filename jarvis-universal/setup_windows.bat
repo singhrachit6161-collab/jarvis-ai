@@ -5,7 +5,7 @@ cd /d "%~dp0"
 echo ============================================================
 echo  JARVIS - Windows setup
 echo  Installs Python packages for the backend and the desktop agent,
-echo  creates the backend configuration and the database tables.
+echo  creates the backend configuration and the database tables (PostgreSQL on this PC).
 echo  Nothing large is downloaded without asking you first.
 echo ============================================================
 echo.
@@ -34,6 +34,27 @@ echo [2/5] Desktop agent packages (about 400 MB: speech, automation)...
 if not exist desktop_agent\python_agent\.venv %PY% -m venv desktop_agent\python_agent\.venv || goto :fail
 call desktop_agent\python_agent\.venv\Scripts\python -m pip install --upgrade pip -q
 call desktop_agent\python_agent\.venv\Scripts\python -m pip install -q -r desktop_agent\python_agent\requirements.txt || goto :fail
+
+rem ---- PostgreSQL (the database runs on this PC) ----
+echo.
+echo Checking for PostgreSQL...
+set "PGOK="
+sc query state= all | findstr /I /C:"SERVICE_NAME: postgresql" >nul 2>&1 && set "PGOK=1"
+if not defined PGOK where psql >nul 2>&1 && set "PGOK=1"
+if not defined PGOK (
+  echo PostgreSQL was not found on this PC. JARVIS keeps your account, chats and memories in it.
+  echo   1. Download PostgreSQL 16 or 17 for Windows: https://www.postgresql.org/download/windows/
+  echo   2. Run the installer, keep port 5432, and choose a password for the user "postgres". Remember it.
+  echo      Stack Builder at the end is not needed.
+  echo   3. Come back here.
+  choice /C YN /M "Is PostgreSQL installed now"
+  if errorlevel 2 (
+    echo Run setup_windows.bat again after installing PostgreSQL.
+    exit /b 1
+  )
+) else (
+  echo PostgreSQL found.
+)
 
 rem ---- configuration + database ----
 echo.
@@ -72,6 +93,7 @@ echo Setup finished.
 echo   Start the server:      run_backend.bat
 echo   Start JARVIS desktop:  run_desktop.bat
 echo   Build the Android app: build_android.bat https://your-server-address
+echo   Back up your data:     backup_db.bat
 exit /b 0
 
 :fail

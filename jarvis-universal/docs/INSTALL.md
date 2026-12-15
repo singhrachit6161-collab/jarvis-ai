@@ -5,7 +5,7 @@
 | Tool | Needed for | Size | Link |
 |---|---|---|---|
 | Python 3.12 (3.11 works) | server, desktop agent | 30 MB | python.org/downloads (tick *Add to PATH*) |
-| PostgreSQL 16, **or** a Supabase project | database | 300 MB / none | postgresql.org/download/windows · supabase.com |
+| PostgreSQL 16 or 17 (default), **or** a Supabase project | database | about 300 MB / none | postgresql.org/download/windows · supabase.com |
 | Ollama | free local brain | 1 GB, plus models | ollama.com/download |
 | Flutter SDK 3.3x+ | building the apps | 2.5 GB | docs.flutter.dev/get-started/install/windows |
 | Visual Studio 2022 with *Desktop development with C++* | Windows desktop app | 7 GB | visualstudio.microsoft.com |
@@ -37,8 +37,9 @@ setup_windows.bat
 
 The setup script:
 1. creates `backend\fastapi\.venv` and `desktop_agent\python_agent\.venv` and installs the packages;
-2. writes `backend\fastapi\.env` from `.env.example`, generating `JARVIS_JWT_SECRET` and `JARVIS_ENCRYPTION_KEY`, and asks for the database;
-3. creates the tables (`scripts\apply_migrations.py`);
+2. checks that PostgreSQL is installed, then writes `backend\fastapi\.env` from `.env.example`. It generates `JARVIS_JWT_SECRET`
+   and `JARVIS_ENCRYPTION_KEY`, asks for the `postgres` password (hidden), and tests the connection;
+3. creates the `jarvis` database and its tables (`scripts\apply_migrations.py`; safe to run again);
 4. **asks** before downloading the AI model, the voice models and Chromium.
 
 Then:
@@ -50,10 +51,25 @@ run_desktop.bat          :: agent + desktop app (builds the app the first time)
 
 Sign up in the desktop app. It registers the PC and pairs the local agent automatically.
 
-### Using Supabase (recommended)
+### The database: PostgreSQL on this PC (default)
+
+Install PostgreSQL before running the setup: download it from postgresql.org/download/windows and keep port 5432.
+Choose a password for the user `postgres`; the setup asks for it. Everything else is automatic. Sign-in is handled by
+the JARVIS server (`AUTH_MODE=local`: bcrypt password hashes, signed tokens) and the tables use the same row-level
+security as on Supabase.
+
+Your data lives only on this PC, so:
+- **Back it up.** `backup_db.bat` writes `backups\jarvis-<date>.dump` and keeps the newest 14.
+  To run it daily: `schtasks /Create /SC DAILY /ST 21:00 /TN "JARVIS backup" /TR "C:\path\to\jarvis-universal\backup_db.bat"`.
+  Copy backups to another drive; they contain your chats and memories.
+- **Restore** with `backup_db.bat restore backups\jarvis-<date>.dump` after stopping `run_backend.bat`. It asks you to type RESTORE first.
+- **Phones** reach the server only while this PC is on. At home use `run_backend.bat lan`. Away from home, use
+  Tailscale or Cloudflare Tunnel (section 5). Never forward port 8000 on your router.
+
+### Optional: Supabase instead
 
 1. Create a project at supabase.com (the free plan allows 2 active projects).
-2. In *Project Settings → Database*, copy the **Session pooler** connection string. Paste it when `setup_env.py` asks for it.
+2. In *Project Settings → Database*, copy the **Session pooler** connection string. Choose option 2 in `setup_env.py` and paste it.
 3. In *Project Settings → API*, copy the **publishable (anon) key** for `SUPABASE_ANON_KEY`. It stays on the server.
 4. `AUTH_MODE=supabase`: users sign up through Supabase Auth. The server proxies it, so the apps hold no Supabase key.
    If you want instant sign-in, turn off *Confirm email* under Authentication → Providers → Email.
@@ -87,9 +103,11 @@ Phones outside your home network need the server on the internet over **HTTPS**.
 
 - a small VPS running `uvicorn app.main:app` behind Caddy or nginx (automatic HTTPS);
 - Cloudflare Tunnel (`cloudflared tunnel --url http://localhost:8000`) from your PC;
-- Tailscale (devices on your tailnet reach the PC privately).
+- Tailscale (devices on your tailnet reach the PC privately). Release Android builds need HTTPS:
+  `tailscale serve --bg 8000` gives the PC an `https://<pc-name>.<tailnet>.ts.net` address to build the app with.
 
-The server is stateless apart from the database, so it can be restarted at any time.
+The server is stateless apart from the database, so it can be restarted at any time. With the database on your PC, a VPS
+cannot reach it: use Cloudflare Tunnel or Tailscale from the PC instead, or move the database to Supabase.
 
 ## 6. Tests
 
