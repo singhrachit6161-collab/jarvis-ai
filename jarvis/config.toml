@@ -25,8 +25,12 @@ enabled = [
   "browser_navigate", "browser_type", "browser_extract",
   "browser_screenshot", "browser_axtree",
   "git_status", "git_diff", "git_log", "git_commit",
-  "pdf_extract",
+  "pdf_extract", "text_to_speech",
 ]
+
+[speech]
+tts_backend = "elevenlabs"
+voice_id = "iWNf11sz1GrUE4ppxTOL"    # https://elevenlabs.io/voices/iWNf11sz1GrUE4ppxTOL
 
 [tools.storage]
 default_backend = "sqlite"

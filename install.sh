@@ -28,6 +28,8 @@ BIN_DIR="$HOME/.local/bin"
 mkdir -p "$BIN_DIR"
 cat > "$BIN_DIR/jarvis" <<EOF
 #!/usr/bin/env bash
+# In Claude cloud sessions the network proxy injects the real ElevenLabs key.
+export ELEVENLABS_API_KEY="\${ELEVENLABS_API_KEY:-proxy-injected}"
 exec uv run --quiet --project "$OJ_DIR" jarvis "\$@"
 EOF
 chmod +x "$BIN_DIR/jarvis"

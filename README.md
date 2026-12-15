@@ -8,7 +8,7 @@ web, browser, git), verifies the result and reports back.
 ## Files
 
 - `jarvis/SOUL.md` — JARVIS's personality and working rules.
-- `jarvis/config.toml` — OpenJarvis config: Gemini model, orchestrator agent, tools.
+- `jarvis/config.toml` — OpenJarvis config: Gemini model, orchestrator agent, tools, ElevenLabs voice.
 - `install.sh` — installs OpenJarvis and applies the two files above.
 
 ## Install
@@ -38,3 +38,9 @@ jarvis ask -y "Design a futuristic landing page for a coffee shop as index.html"
 - Free local model instead: install [Ollama](https://ollama.com), `ollama pull qwen3.5:4b`,
   and set `[engine] default = "ollama"` and `default_model = "qwen3.5:4b"`.
   Small local models are much weaker at design and coding.
+
+## Voice
+
+JARVIS speaks with ElevenLabs voice `iWNf11sz1GrUE4ppxTOL` (set in `[speech]` in
+`jarvis/config.toml`). Set `ELEVENLABS_API_KEY` to your ElevenLabs key, then ask e.g.
+`jarvis ask -y "Say good morning out loud and save it as morning.mp3"`.
