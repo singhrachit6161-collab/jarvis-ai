@@ -1,13 +1,10 @@
-import { checkAccess, json } from "./_util.js";
+import { json } from "./_util.js";
 
 const VOICE_ID = process.env.ELEVENLABS_VOICE_ID || "JBFqnCBsd6RMkjVDRZzb"; // George
 const MODEL = process.env.ELEVENLABS_MODEL || "eleven_turbo_v2_5";
 const LANGUAGE = process.env.ELEVENLABS_LANGUAGE ?? "hi"; // Hindi pronunciation
 
 export async function POST(request) {
-  const denied = checkAccess(request);
-  if (denied) return denied;
-
   const key = process.env.ELEVENLABS_API_KEY;
   if (!key) return json({ error: "ELEVENLABS_API_KEY is not set on the server." }, 500);
 

@@ -53,6 +53,11 @@ class AutomationIn(BaseModel):
     enabled: bool
 
 
+class AutoModeIn(BaseModel):
+    enabled: bool
+    remote: bool = False
+
+
 def create_app(core, link, voice, token: str, platform: str) -> FastAPI:
     app = FastAPI(title="JARVIS desktop agent", docs_url=None, redoc_url=None, openapi_url=None)
     voice_lock = threading.Lock()
@@ -77,6 +82,8 @@ def create_app(core, link, voice, token: str, platform: str) -> FastAPI:
             "brain_detail": detail,
             "model": core.settings.ai.model,
             "automation": bool(core.settings.automation.enabled),
+            "auto_mode": bool(core.settings.automation.auto_mode),
+            "auto_mode_remote": bool(core.settings.automation.auto_mode_remote),
             "stopped": core.permissions.stopped,
             "paired": link.paired,
             "paired_user": link.user_id,
@@ -133,6 +140,16 @@ def create_app(core, link, voice, token: str, platform: str) -> FastAPI:
         core.settings.automation.enabled = body.enabled
         save_settings(core.settings)
         return {"automation": body.enabled}
+
+    @app.post("/auto-mode", dependencies=guard)
+    def auto_mode(body: AutoModeIn) -> dict[str, Any]:
+        from app.config import save_settings
+        a = core.settings.automation
+        a.auto_mode = body.enabled
+        a.auto_mode_remote = body.enabled and body.remote
+        save_settings(core.settings)
+        core.permissions._write("auto_mode", {"enabled": a.auto_mode, "remote": a.auto_mode_remote}, "changed", "")
+        return {"auto_mode": a.auto_mode, "auto_mode_remote": a.auto_mode_remote}
 
     # ---------------- chat (local brain) ----------------
     @app.post("/chat", dependencies=guard)

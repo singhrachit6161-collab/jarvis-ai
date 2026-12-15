@@ -1,5 +1,5 @@
 import { SYSTEM_PROMPT } from "./_persona.js";
-import { checkAccess, json } from "./_util.js";
+import { json } from "./_util.js";
 
 // "[[open: https://...]]" lines the model adds when the user asks to open a site.
 const OPEN_TAG = /\[\[\s*open\s*:\s*([^\]\s]+)\s*\]\]/gi;
@@ -22,9 +22,6 @@ const MODELS = (process.env.GEMINI_MODELS || "gemini-2.5-flash,gemini-3.1-flash-
   .filter(Boolean);
 
 export async function POST(request) {
-  const denied = checkAccess(request);
-  if (denied) return denied;
-
   const key = process.env.GEMINI_API_KEY;
   if (!key) return json({ error: "GEMINI_API_KEY is not set on the server." }, 500);
 

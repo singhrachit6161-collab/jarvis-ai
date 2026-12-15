@@ -135,6 +135,7 @@
   <div class="brand">J.A.R.V.I.S</div>
   <div class="status">
     <span class="pill toggle" id="langBtn" title="Speech recognition language">EN-IN</span>
+    <span class="pill toggle" id="handsBtn" aria-pressed="false" title="Keep listening after each answer">Hands-free</span>
     <span class="pill toggle" id="voiceBtn" aria-pressed="true" title="Speak replies aloud">Voice on</span>
     <span class="pill dot">Online</span>
   </div>
@@ -169,6 +170,8 @@ const history = [];
 let voiceOn = localStorage.getItem("jarvis.voice") !== "off";
 let lang = localStorage.getItem("jarvis.lang") || "en-IN";
 let audio = null;
+let handsFree = localStorage.getItem("jarvis.hands") === "on";
+let lastFromVoice = false;
 
 function setState(s) {
   document.body.classList.remove("thinking", "speaking", "listening");
@@ -176,23 +179,10 @@ function setState(s) {
   stateEl.textContent = { idle: "Standing by", thinking: "Processing", speaking: "Speaking", listening: "Listening" }[s];
 }
 
-function accessHeaders() {
-  const code = localStorage.getItem("jarvis.code");
-  return code ? { "x-access-code": code } : {};
-}
+localStorage.removeItem("jarvis.code");   // left over from the access-code version
 
-async function api(path, body) {
-  const post = () => fetch(path, { method: "POST", headers: { "content-type": "application/json", ...accessHeaders() }, body: JSON.stringify(body) });
-  let r = await post();
-  for (let tries = 0; r.status === 401 && tries < 3; tries++) {
-    const had = localStorage.getItem("jarvis.code");
-    const code = prompt(had || tries ? "That access code is not right. Try again:" : "Access code for JARVIS:");
-    if (!code || !code.trim()) { localStorage.removeItem("jarvis.code"); throw new Error("Access code required."); }
-    localStorage.setItem("jarvis.code", code.trim());
-    r = await post();
-  }
-  if (r.status === 401) { localStorage.removeItem("jarvis.code"); throw new Error("Wrong access code."); }
-  return r;
+function api(path, body) {
+  return fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 }
 
 // --- tiny, safe markdown: code blocks, inline code, bold, paragraphs ---
@@ -272,26 +262,34 @@ function openAction(msg, a) {
   else btn.textContent = "Tap to open " + (a.label || url.hostname) + " \u2197";
 }
 
+// Called when JARVIS has finished answering (spoken or not).
+function turnDone() {
+  setState("idle");
+  if (handsFree && lastFromVoice) setTimeout(() => { if (handsFree && !rec) startListening(); }, 350);
+}
+
 async function speak(text) {
-  if (!voiceOn) return setState("idle");
+  if (!voiceOn) return turnDone();
   try {
     const r = await api("/api/speak", { text });
     if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.error || "Voice failed"); }
     const url = URL.createObjectURL(await r.blob());
     audio?.pause();
     audio = new Audio(url);
-    audio.onended = audio.onerror = () => { setState("idle"); URL.revokeObjectURL(url); };
+    audio.onended = audio.onerror = () => { URL.revokeObjectURL(url); turnDone(); };
     setState("speaking");
     await audio.play();
   } catch (e) {
-    console.warn(e); setState("idle");
+    console.warn(e);
     if (!/play\(\)|user didn't interact/i.test(e.message)) add("error", "Voice unavailable: " + e.message);
+    turnDone();
   }
 }
 
-async function send(text) {
+async function send(text, fromVoice = false) {
   text = text.trim();
   if (!text) return;
+  lastFromVoice = fromVoice;
   audio?.pause();
   add("user", text);
   history.push({ role: "user", content: text });
@@ -307,6 +305,7 @@ async function send(text) {
   } catch (e) {
     history.pop();
     add("error", e.message); setState("idle");
+    lastFromVoice = false;   // do not keep listening after an error
   } finally {
     $("sendBtn").disabled = false; input.focus();
   }
@@ -327,20 +326,53 @@ function paintLang() { langBtn.textContent = lang === "hi-IN" ? "HINDI" : "EN-IN
 langBtn.onclick = () => { lang = lang === "hi-IN" ? "en-IN" : "hi-IN"; localStorage.setItem("jarvis.lang", lang); paintLang(); };
 paintLang();
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const mic = $("micBtn");
-if (!SR) { mic.disabled = true; mic.title = "Speech input isn't supported in this browser"; }
-else {
-  let rec = null;
-  mic.onclick = () => {
-    if (rec) { rec.stop(); return; }
-    audio?.pause();
-    rec = new SR(); rec.lang = lang; rec.interimResults = true;
-    rec.onstart = () => { mic.classList.add("rec"); setState("listening"); };
-    rec.onresult = (e) => { input.value = [...e.results].map((r) => r[0].transcript).join(""); };
-    rec.onerror = (e) => { if (e.error !== "no-speech" && e.error !== "aborted") add("error", "Mic error: " + e.error); };
-    rec.onend = () => { mic.classList.remove("rec"); rec = null; setState("idle"); if (input.value.trim()) send(input.value); };
-    rec.start();
+const mic = $("micBtn"), handsBtn = $("handsBtn");
+const STOP_WORDS = /^(stop|bas|ruko|band karo|chup|that's all|thank you jarvis)[.! ]*$/i;
+let rec = null, silentRounds = 0;
+
+function paintHands() {
+  handsBtn.setAttribute("aria-pressed", handsFree);
+  handsBtn.textContent = handsFree ? "Hands-free on" : "Hands-free";
+}
+function setHands(on) {
+  handsFree = on; localStorage.setItem("jarvis.hands", on ? "on" : "off"); paintHands();
+  if (!on && rec) rec.stop();
+}
+
+function startListening() {
+  if (!SR || rec) return;
+  audio?.pause();
+  input.value = "";
+  rec = new SR(); rec.lang = lang; rec.interimResults = true;
+  rec.onstart = () => { mic.classList.add("rec"); setState("listening"); };
+  rec.onresult = (e) => { input.value = [...e.results].map((r) => r[0].transcript).join(""); };
+  rec.onerror = (e) => {
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") { setHands(false); add("error", "Microphone permission is needed for voice."); }
+    else if (e.error !== "no-speech" && e.error !== "aborted") add("error", "Mic error: " + e.error);
   };
+  rec.onend = () => {
+    mic.classList.remove("rec"); rec = null; setState("idle");
+    const said = input.value.trim();
+    if (!said) {
+      // Nothing heard: try once more, then pause hands-free so the mic is not left on.
+      if (handsFree && ++silentRounds < 2) return setTimeout(startListening, 300);
+      if (handsFree) { setHands(false); add("jarvis", "Hands-free paused. Tap Hands-free or the mic when you need me."); }
+      silentRounds = 0; return;
+    }
+    silentRounds = 0;
+    if (STOP_WORDS.test(said)) { input.value = ""; setHands(false); add("jarvis", "Standing by, Sir."); return; }
+    send(said, true);
+  };
+  rec.start();
+}
+
+if (!SR) {
+  mic.disabled = true; mic.title = "Speech input isn't supported in this browser";
+  handsBtn.style.display = "none";
+} else {
+  mic.onclick = () => { if (rec) rec.stop(); else startListening(); };
+  handsBtn.onclick = () => { setHands(!handsFree); if (handsFree) { silentRounds = 0; startListening(); } };
+  paintHands();
 }
 
 add("jarvis", "Namaste. JARVIS online — all systems operational. What shall we build today?");

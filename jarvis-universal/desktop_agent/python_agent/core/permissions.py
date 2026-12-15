@@ -49,7 +49,7 @@ class PermissionManager:
         s = self.settings
         if tool.category in ("automation", "keyboard", "browser", "files", "system") and not s.enabled:
             return False, "Computer automation is turned off in Settings."
-        if tool.category == "keyboard" and not s.allow_keyboard_mouse:
+        if tool.category == "keyboard" and not (s.allow_keyboard_mouse or getattr(s, "auto_mode", False)):
             return False, "Keyboard and mouse control is turned off in Settings → Automation."
         if tool.category == "browser" and not s.allow_browser_automation:
             return False, "Browser automation is turned off in Settings → Automation."
@@ -57,8 +57,17 @@ class PermissionManager:
             return False, "File access is turned off in Settings → Automation."
         return True, ""
 
-    def run(self, registry: ToolRegistry, name: str, raw_args: Any) -> str:
-        """Validate, check permission, confirm if needed, execute, log. Returns text for the AI."""
+    def auto_approves(self, tool: Tool, origin: str) -> bool:
+        """Auto mode skips the pop-up for CONFIRM actions only. DANGEROUS actions (delete, power) always ask."""
+        s = self.settings
+        if tool.risk != Risk.CONFIRM or not getattr(s, "auto_mode", False):
+            return False
+        return origin == "local" or bool(getattr(s, "auto_mode_remote", False))
+
+    def run(self, registry: ToolRegistry, name: str, raw_args: Any, origin: str = "local") -> str:
+        """Validate, check permission, confirm if needed, execute, log. Returns text for the AI.
+
+        origin is "local" (voice/chat on this PC) or "remote" (a command from another device)."""
         tool = registry.get(name)
         if tool is None or not tool.enabled():
             self._write(name, raw_args, "rejected", "unknown tool")
@@ -70,7 +79,9 @@ class PermissionManager:
             self._write(name, args, "blocked", why)
             raise ToolError(why)
         summary = tool.summary(args)
-        if tool.risk in (Risk.CONFIRM, Risk.DANGEROUS):
+        if self.auto_approves(tool, origin):
+            self._write(name, args, "auto-approved", f"{summary} (auto mode, {origin})")
+        elif tool.risk in (Risk.CONFIRM, Risk.DANGEROUS):
             approved = bool(self.confirm and self.confirm(tool, args, summary))
             if not approved:
                 self._write(name, args, "denied", summary)

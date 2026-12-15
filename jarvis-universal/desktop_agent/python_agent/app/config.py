@@ -84,6 +84,10 @@ class LanguageSettings:
 class AutomationSettings:
     enabled: bool = True
     allow_keyboard_mouse: bool = False  # off by default: typing/clicking needs opt-in
+    # Auto mode: typing, clicks, shortcuts, screen reading and YouTube playback run without a
+    # confirmation pop-up. Deleting files and power actions always ask. Off by default.
+    auto_mode: bool = False
+    auto_mode_remote: bool = False      # also for commands sent from the user's other devices
     allow_browser_automation: bool = True
     allow_file_read: bool = True
     allowed_folders: list[str] = field(default_factory=lambda: [

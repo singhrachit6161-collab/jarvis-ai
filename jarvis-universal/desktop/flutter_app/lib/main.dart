@@ -158,6 +158,35 @@ class _DesktopRootState extends State<DesktopRoot> with TrayListener, WindowList
     super.dispose();
   }
 
+  Future<void> _setAutoMode(BuildContext ctx, bool enabled, bool remote) async {
+    final turningOn = enabled && (_agentHealth?['auto_mode'] != true || (remote && _agentHealth?['auto_mode_remote'] != true));
+    if (turningOn) {
+      final yes = await showDialog<bool>(
+        context: ctx,
+        builder: (d) => AlertDialog(
+          title: Text(remote ? 'Allow phone commands without asking?' : 'Turn on Auto mode?'),
+          content: Text(remote
+              ? 'Commands from your other signed-in devices will type, click and play on this PC without a pop-up. '
+                  'Anyone with your phone unlocked could do this.'
+              : 'JARVIS will type, click, press shortcuts, read your screen and play YouTube on this PC without asking first. '
+                  'Deleting files and shutting down will still ask. Use the emergency stop to halt everything.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Turn on')),
+          ],
+        ),
+      );
+      if (yes != true) return;
+    }
+    try {
+      await widget.agent.post('/auto-mode', {'enabled': enabled, 'remote': remote});
+      final h = await widget.agent.health();
+      if (mounted) setState(() => _agentHealth = h);
+    } catch (e) {
+      if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Could not change Auto mode: $e')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_orbMode) {
@@ -192,6 +221,27 @@ class _DesktopRootState extends State<DesktopRoot> with TrayListener, WindowList
                 },
                 icon: const Icon(Icons.refresh, color: JColors.cyan)),
           ),
+          if (_agentHealth != null) ...[
+            SwitchListTile(
+              secondary: const Icon(Icons.bolt_rounded, color: JColors.cyan),
+              title: const Text('Auto mode'),
+              subtitle: const Text(
+                  'Typing, clicks, shortcuts, reading the screen and playing YouTube happen without asking. '
+                  'Deleting files and shutting down still ask. Emergency stop always works; every action is logged.',
+                  style: TextStyle(color: JColors.dim, fontSize: 12.5)),
+              value: _agentHealth!['auto_mode'] == true,
+              onChanged: (v) => _setAutoMode(ctx, v, false),
+            ),
+            if (_agentHealth!['auto_mode'] == true)
+              SwitchListTile(
+                secondary: const Icon(Icons.devices_rounded, color: JColors.cyan),
+                title: const Text('Auto mode for commands from my phone'),
+                subtitle: const Text('Off: the PC still asks before typing or clicking for another device.',
+                    style: TextStyle(color: JColors.dim, fontSize: 12.5)),
+                value: _agentHealth!['auto_mode_remote'] == true,
+                onChanged: (v) => _setAutoMode(ctx, true, v),
+              ),
+          ],
           ListTile(
             leading: const Icon(Icons.blur_circular_rounded, color: JColors.cyan),
             title: const Text('Floating orb (always on top)'),

@@ -253,7 +253,7 @@ class CloudLink:
             await self._report(tid, "running")
         try:
             # PermissionManager validates args, applies settings + emergency stop, asks locally, and logs.
-            result = await asyncio.to_thread(self.core.permissions.run, self.core.registry, action, args)
+            result = await asyncio.to_thread(self.core.permissions.run, self.core.registry, action, args, "remote")
             await self._report(tid, "done", result)
         except ToolError as e:
             status = "rejected" if "approve" in str(e) or "turned off" in str(e) or "Emergency" in str(e) else "failed"

@@ -103,3 +103,82 @@ def test_pair_validates_input(tmp_path):
     r = c.post("/pair", headers={"Authorization": "Bearer s3cret-token"},
                json={"server_url": "file:///etc/passwd", "access_token": "x" * 20})
     assert r.status_code == 422
+
+
+# ---------------- auto mode ----------------
+def _perm_setup(tmp_path, **auto):
+    from app.config import Settings
+    from core.permissions import PermissionManager
+    from core.tool_registry import Risk, Tool, ToolRegistry
+
+    s = Settings().automation
+    for k, v in auto.items():
+        setattr(s, k, v)
+    asked = []
+    perms = PermissionManager(s, tmp_path / "actions.log", confirm=lambda t, a, summ: asked.append(t.name) or False)
+    reg = ToolRegistry()
+    obj = {"type": "object", "properties": {}, "required": []}
+    for name, risk, cat in [("open_thing", Risk.LOW, "automation"), ("type_text", Risk.CONFIRM, "keyboard"),
+                            ("play_youtube", Risk.CONFIRM, "browser"), ("delete_file", Risk.DANGEROUS, "files"),
+                            ("power", Risk.DANGEROUS, "system")]:
+        reg.register(Tool(name=name, description=name, parameters=obj, handler=lambda: "done", risk=risk, category=cat))
+    return perms, reg, asked
+
+
+def test_auto_mode_off_asks_for_confirm_actions(tmp_path):
+    from core.tool_registry import ToolError
+    perms, reg, asked = _perm_setup(tmp_path, allow_keyboard_mouse=True)
+    assert perms.run(reg, "open_thing", {}) == "done"          # LOW never asks
+    with pytest.raises(ToolError):
+        perms.run(reg, "play_youtube", {})
+    assert asked == ["play_youtube"]
+
+
+def test_auto_mode_runs_confirm_actions_but_never_dangerous(tmp_path):
+    from core.tool_registry import ToolError
+    perms, reg, asked = _perm_setup(tmp_path, auto_mode=True)   # keyboard switch itself still off
+    assert perms.run(reg, "type_text", {}) == "done"
+    assert perms.run(reg, "play_youtube", {}) == "done"
+    assert asked == []
+    for dangerous in ("delete_file", "power"):
+        with pytest.raises(ToolError):
+            perms.run(reg, dangerous, {})
+    assert asked == ["delete_file", "power"]                     # still asked, and refused here
+    log = (tmp_path / "actions.log").read_text()
+    assert log.count('"auto-approved"') == 2 and log.count('"denied"') == 2
+
+
+def test_auto_mode_remote_needs_its_own_switch(tmp_path):
+    from core.tool_registry import ToolError
+    perms, reg, asked = _perm_setup(tmp_path, auto_mode=True)
+    with pytest.raises(ToolError):
+        perms.run(reg, "play_youtube", {}, origin="remote")
+    assert asked == ["play_youtube"]
+    perms.settings.auto_mode_remote = True
+    assert perms.run(reg, "play_youtube", {}, origin="remote") == "done"
+
+
+def test_auto_mode_respects_emergency_stop_and_master_switch(tmp_path):
+    from core.tool_registry import ToolError
+    perms, reg, _ = _perm_setup(tmp_path, auto_mode=True)
+    perms.emergency_stop()
+    with pytest.raises(ToolError, match="Emergency stop"):
+        perms.run(reg, "type_text", {})
+    perms.reset_stop()
+    perms.settings.enabled = False
+    with pytest.raises(ToolError, match="turned off"):
+        perms.run(reg, "type_text", {})
+
+
+def test_auto_mode_endpoint(tmp_path, monkeypatch):
+    import app.config
+    monkeypatch.setattr(app.config, "save_settings", lambda *a, **k: None)
+    app_, perms = _app(tmp_path)
+    c = TestClient(app_)
+    ok = {"Authorization": "Bearer s3cret-token"}
+    assert c.get("/health", headers=ok).json()["auto_mode"] is False
+    assert c.post("/auto-mode", headers=ok, json={"enabled": True}).json() == {"auto_mode": True, "auto_mode_remote": False}
+    assert c.post("/auto-mode", headers=ok, json={"enabled": True, "remote": True}).json()["auto_mode_remote"] is True
+    # turning auto mode off also turns off the remote part
+    assert c.post("/auto-mode", headers=ok, json={"enabled": False, "remote": True}).json() == {"auto_mode": False, "auto_mode_remote": False}
+    assert c.post("/auto-mode", json={"enabled": True}).status_code == 401
