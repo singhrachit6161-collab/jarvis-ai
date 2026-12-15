@@ -1,15 +1,14 @@
 """Central AI state (IDLE / LISTENING / THINKING / SPEAKING / EXECUTING / ERROR).
 
-Thread-safe: background workers call ``set_state`` from any thread; the Qt
-signal is delivered to the UI thread through a queued connection.
+The agent is headless (the Flutter app is the UI), so state changes are plain callbacks.
+Thread-safe: background workers call ``set_state`` from any thread.
 """
 
 from __future__ import annotations
 
 import enum
 import threading
-
-from PySide6.QtCore import QObject, Signal
+from collections.abc import Callable
 
 
 class AIState(str, enum.Enum):
@@ -21,19 +20,21 @@ class AIState(str, enum.Enum):
     ERROR = "ERROR"
 
 
-class StateManager(QObject):
-    state_changed = Signal(str, str)  # (state, detail)
-
+class StateManager:
     def __init__(self) -> None:
-        super().__init__()
         self._state = AIState.IDLE
         self._lock = threading.Lock()
+        self._listeners: list[Callable[[str, str], None]] = []
 
     @property
     def state(self) -> AIState:
         return self._state
 
+    def subscribe(self, fn: Callable[[str, str], None]) -> None:
+        self._listeners.append(fn)
+
     def set_state(self, state: AIState, detail: str = "") -> None:
         with self._lock:
             self._state = state
-        self.state_changed.emit(state.value, detail)
+        for fn in list(self._listeners):
+            fn(state.value, detail)

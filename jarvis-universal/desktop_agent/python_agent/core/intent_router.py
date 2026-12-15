@@ -11,6 +11,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from core.calculator import find_expression
 from automation.app_launcher import ALIASES, POSIX_APPS, WEBSITES, WINDOWS_APPS, _norm
 
 
@@ -33,7 +34,7 @@ PLAY_YT = [
     re.compile(r"^youtube\s+(?:pe|par|पर|पे)\s+(?P<q>.+?)\s+(?:chalao|bajao|lagao|play\s*karo|चलाओ|बजाओ|लगाओ)[.!]?$", re.I),
 ]
 TIME = re.compile(r"\b(what(?:'s| is) the (?:time|date)|time kya|kitne baje|kya time|samay kya|aaj (?:ki )?(?:tarikh|date)|"
-                  r"what day is (?:it|today)|current time|today'?s date)\b|समय|कितने बजे|टाइम|तारीख", re.I)
+                  r"what day is (?:it|today)|what time is it|current time|today'?s date)\b|समय|कितने बजे|टाइम|तारीख", re.I)
 WEATHER = re.compile(r"\b(weather|mausam|temperature|forecast|barish|rain today)\b|मौसम|तापमान|बारिश", re.I)
 WEATHER_CITY = [
     re.compile(r"\b(?:in|at|for)\s+(?P<c>[a-zA-Z][a-zA-Z .'-]{1,40}?)(?:\s+(?:today|tomorrow|now|right now))?\s*[?.!]?$", re.I),
@@ -99,6 +100,10 @@ def route(text: str, custom_apps: dict[str, str] | None = None) -> Intent | None
         m = p.match(t)
         if m:
             return Intent("remember", {"content": m["x"].strip(" .,!।")})
+
+    expr = find_expression(t)
+    if expr is not None:
+        return Intent("calculate", {"expression": expr})
 
     if TIME.search(t) and len(t) < 60:
         return Intent("get_datetime")

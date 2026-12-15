@@ -34,6 +34,9 @@ class MemoryManager:
         self.db = Database(db_path)
         self.vectors = VectorStore(vector_path, enabled=semantic and vector_path is not None) if vector_path else VectorStore(Path("."), enabled=False)
         self.conversation_id = self.db.new_conversation()
+        # Optional cloud hooks set by agent.cloud_link when the agent is paired with an account.
+        self.on_remember: Callable[[str, str], None] | None = None
+        self.shared_context: Callable[[str], list[str]] | None = None
 
     # ---- conversation log -------------------------------------------------
     def log_message(self, role: str, content: str, language: str = "") -> None:
@@ -62,6 +65,11 @@ class MemoryManager:
             kind = "fact"
         memory_id = self.db.add_memory(kind, content)
         self.vectors.add(memory_id, content, kind)
+        if self.on_remember:            # shared (cloud) memory, when the agent is linked to an account
+            try:
+                self.on_remember(content, kind)
+            except Exception:  # noqa: BLE001 - local memory is already saved
+                log.warning("Cloud memory sync failed", exc_info=True)
         return True, f"Saved to memory (#{memory_id})."
 
     def recall(self, query: str, n: int = 4) -> list[dict[str, Any]]:
@@ -122,9 +130,17 @@ class MemoryManager:
         if prefs:
             lines.append("User preferences: " + "; ".join(f"{k}: {v}" for k, v in list(prefs.items())[:20]))
         mems = self.recall(query, n=n)
-        if mems:
+        seen = {m["content"].strip().lower() for m in mems}
+        shared: list[str] = []
+        if self.shared_context:         # memories saved from the user's other devices
+            try:
+                shared = [c for c in self.shared_context(query) if c.strip().lower() not in seen][:n]
+            except Exception:  # noqa: BLE001 - offline: local memory only
+                shared = []
+        if mems or shared:
             lines.append("Relevant saved memories:")
             lines += [f"- ({m['kind']}) {m['content']}" for m in mems]
+            lines += [f"- {c}" for c in shared]
         return "\n".join(lines)
 
     def close(self) -> None:

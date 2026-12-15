@@ -173,6 +173,9 @@ class AIEngine:
             if result.startswith("Saved"):
                 return "ठीक है, मैंने याद रख लिया।" if hi else "Got it — I'll remember that."
             return result
+        if tool == "calculate":
+            answer = result.split("=")[-1].strip()
+            return f"उत्तर {answer} है।" if hi else f"That's {answer}."
         if tool == "play_youtube":
             return "YouTube पर चला रहा हूँ।" if hi else result
         return result

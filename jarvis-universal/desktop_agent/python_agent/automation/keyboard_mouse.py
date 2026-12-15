@@ -94,13 +94,5 @@ class KeyboardMouse:
         path = self.screenshot_dir / time.strftime("screenshot_%Y%m%d_%H%M%S.png")
         if DRY_RUN:
             return f"[dry run] would save screenshot to {path}"
-        try:  # Qt can capture the screen without pyautogui
-            from PySide6.QtGui import QGuiApplication
-
-            screen = QGuiApplication.primaryScreen()
-            if screen is not None and screen.grabWindow(0).save(str(path)):
-                return f"Screenshot saved to {path}"
-        except Exception:
-            pass
         _gui().screenshot(str(path))
         return f"Screenshot saved to {path}"

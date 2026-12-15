@@ -39,6 +39,18 @@ def build_registry(*, settings, memory, weather, search, monitor, launcher, file
     add(Tool("network_info", "Get hostname and local IP addresses.", _obj({}),
              lambda: f"[Live] {monitor.network_info()}"))
 
+    def calc(expression: str) -> str:
+        from core.calculator import CalcError, describe
+        try:
+            return describe(expression)
+        except CalcError as e:
+            from core.tool_registry import ToolError
+            raise ToolError(str(e)) from e
+
+    add(Tool("calculate", "Exact arithmetic. ALWAYS use this for any calculation instead of doing math yourself.",
+             _obj({"expression": S("Arithmetic using numbers, + - * / % ** ( ) and sqrt(), e.g. '17*23'", maxLength=200)},
+                  ["expression"]), calc))
+
     # ---- memory -------------------------------------------------------------
     add(Tool("remember", "Save a fact, note or preference the user explicitly asks you to remember. Never save secrets.",
              _obj({"content": S("What to remember, as a complete sentence", maxLength=1000),
