@@ -167,13 +167,16 @@ function accessHeaders() {
 }
 
 async function api(path, body) {
-  let r = await fetch(path, { method: "POST", headers: { "content-type": "application/json", ...accessHeaders() }, body: JSON.stringify(body) });
-  if (r.status === 401) {
-    const code = prompt("Access code for JARVIS:");
-    if (!code) throw new Error("Access code required.");
-    localStorage.setItem("jarvis.code", code);
-    r = await fetch(path, { method: "POST", headers: { "content-type": "application/json", "x-access-code": code }, body: JSON.stringify(body) });
+  const post = () => fetch(path, { method: "POST", headers: { "content-type": "application/json", ...accessHeaders() }, body: JSON.stringify(body) });
+  let r = await post();
+  for (let tries = 0; r.status === 401 && tries < 3; tries++) {
+    const had = localStorage.getItem("jarvis.code");
+    const code = prompt(had || tries ? "That access code is not right. Try again:" : "Access code for JARVIS:");
+    if (!code || !code.trim()) { localStorage.removeItem("jarvis.code"); throw new Error("Access code required."); }
+    localStorage.setItem("jarvis.code", code.trim());
+    r = await post();
   }
+  if (r.status === 401) { localStorage.removeItem("jarvis.code"); throw new Error("Wrong access code."); }
   return r;
 }
 
