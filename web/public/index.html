@@ -47,7 +47,7 @@
   .brand { font-family: Orbitron, sans-serif; font-weight: 700; letter-spacing: .22em;
     color: var(--cyan); text-shadow: 0 0 14px rgba(0,229,255,.6); font-size: 18px; }
   .status { display: flex; gap: 10px; align-items: center; }
-  .pill { font-size: 11px; letter-spacing: .14em; text-transform: uppercase;
+  .pill { white-space: nowrap; font-size: 11px; letter-spacing: .14em; text-transform: uppercase;
     border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; color: var(--cyan-soft);
     background: rgba(0,229,255,.05); }
   .pill.dot::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
@@ -56,7 +56,6 @@
   .toggle[aria-pressed="false"] { color: var(--muted); }
 
   main { flex: 1; display: grid; grid-template-columns: 340px 1fr; min-height: 0; position: relative; z-index: 1; }
-  @media (max-width: 860px) { main { grid-template-columns: 1fr; } .side { display: none; } .mini-core { display: flex !important; } }
 
   .side { border-right: 1px solid var(--line); display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 26px; padding: 30px; }
@@ -80,7 +79,7 @@
   .state { font-family: Orbitron, sans-serif; letter-spacing: .3em; font-size: 12px; color: var(--cyan-soft); text-transform: uppercase; }
   .hint { color: var(--muted); font-size: 13px; text-align: center; max-width: 260px; }
 
-  .chat { display: flex; flex-direction: column; min-height: 0; }
+  .chat { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
   .mini-core { display: none; justify-content: center; padding: 14px 0 0; }
   .mini-core .core { width: 90px; height: 90px; }
   .mini-core .core .r2 { inset: 9px; } .mini-core .core .r3 { inset: 19px; } .mini-core .core .heart { inset: 31px; }
@@ -104,7 +103,7 @@
   @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 
   form { display: flex; gap: 10px; padding: 16px clamp(16px, 4vw, 56px) 22px; border-top: 1px solid var(--line); }
-  textarea { flex: 1; resize: none; height: 52px; max-height: 180px; padding: 14px 16px; border-radius: 12px;
+  textarea { flex: 1; min-width: 0; resize: none; height: 52px; max-height: 180px; padding: 14px 16px; border-radius: 12px;
     border: 1px solid var(--line); background: rgba(5, 14, 24, .9); color: var(--text); font: inherit; outline: none; }
   textarea:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(0,229,255,.12); }
   .btn { width: 52px; height: 52px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0,229,255,.08);
@@ -113,6 +112,18 @@
   .btn:disabled { opacity: .4; cursor: default; }
   .btn.rec { color: var(--warn); border-color: var(--warn); box-shadow: 0 0 14px rgba(255,181,71,.35); }
   .btn svg { width: 22px; height: 22px; }
+  /* Phones: placed last so it overrides the desktop rules above. */
+  @media (max-width: 860px) {
+    main { grid-template-columns: minmax(0, 1fr); }
+    .side { display: none; }
+    .mini-core { display: flex; }
+  }
+  @media (max-width: 480px) {
+    header { padding: 10px 12px; }
+    .brand { font-size: 15px; letter-spacing: .16em; }
+    .status { gap: 6px; }
+    .pill { padding: 4px 8px; font-size: 10px; letter-spacing: .08em; }
+  }
 </style>
 </head>
 <body>
