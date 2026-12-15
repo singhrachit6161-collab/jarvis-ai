@@ -29,6 +29,8 @@ class NativeBridge {
       return await _m.invokeMethod<T>(method, args);
     } on PlatformException {
       return null;
+    } on MissingPluginException {
+      return null;
     }
   }
 
@@ -36,6 +38,15 @@ class NativeBridge {
   static Future<void> startService() => _call('startService');
   static Future<void> stopService() => _call('stopService');
   static Future<bool> serviceRunning() async => await _call<bool>('serviceRunning') ?? false;
+
+  // "Hey JARVIS" wake word (always-listening foreground service with a permanent notification)
+  static Future<bool> startWakeWord() async => await _call<bool>('startWakeWord') ?? false;
+  static Future<void> stopWakeWord() => _call('stopWakeWord');
+  static Future<bool> wakeWordRunning() async => await _call<bool>('wakeWordRunning') ?? false;
+  static Future<String?> wakeWordError() => _call<String>('wakeWordError');
+  /// Free the microphone while the app itself listens, then hand it back.
+  static Future<void> pauseWakeWord() => _call('pauseWakeWord');
+  static Future<void> resumeWakeWord() => _call('resumeWakeWord');
 
   // floating bubble
   static Future<bool> canDrawOverlays() async => await _call<bool>('canDrawOverlays') ?? false;

@@ -69,4 +69,5 @@ Full instructions, the SDKs you need and model sizes are in [docs/INSTALL.md](do
 | Screen understanding with a local vision model | Done, tested |
 | Desktop app: orb, tray, hotkey, pairing with the agent | Done, tested on Linux. Windows build needs a Windows PC |
 | Android: bubble, Quick Settings tile, notification actions, foreground service, share sheet, optional accessibility | Done; APK builds; Dart logic tested. Not yet run on a device |
+| Android "Hey JARVIS" (always listening, also with the phone locked; on-device openWakeWord, off by default) | Done; detector matches the Python original exactly on test clips; APK builds. Not yet run on a device |
 | iOS: Siri Shortcuts / App Intents, widgets, share extension, push | Code written. Building needs a Mac with Xcode (see docs/IOS_SETUP.md) |

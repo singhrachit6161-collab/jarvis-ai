@@ -113,8 +113,24 @@ class MobileBridge extends PlatformBridge {
   }
 
   // ---------------- voice (on-device platform recognizer + TTS; asks for the mic at first use) ----------------
+  /// Ask for the microphone permission now (needed before "Hey JARVIS" can start).
+  Future<bool> ensureMicrophone() async {
+    if (!_sttReady) _sttReady = await _stt.initialize(onError: (_) {});
+    return _sttReady && await _stt.hasPermission;
+  }
+
   @override
   Future<String?> listenOnce({String language = 'auto'}) async {
+    // the "Hey JARVIS" detector lets go of the microphone while the app listens
+    await NativeBridge.pauseWakeWord();
+    try {
+      return await _listenOnce(language);
+    } finally {
+      await NativeBridge.resumeWakeWord();
+    }
+  }
+
+  Future<String?> _listenOnce(String language) async {
     if (!_sttReady) {
       _sttReady = await _stt.initialize(onError: (_) {});
       if (!_sttReady) throw ApiException(503, 'Speech recognition is not available or microphone permission was denied.');

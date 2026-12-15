@@ -38,9 +38,25 @@ Open-Meteo weather, a free Supabase project or your own PostgreSQL.
 | Stay connected | foreground service (`specialUse`) | you switch it on; a permanent notification shows it is running |
 | Floating bubble | "Display over other apps" | system settings screen (the app cannot grant it itself) |
 | Phone actions | Accessibility service | Settings → Accessibility, after an in-app explanation; global actions only, no screen reading |
+| Hey JARVIS (optional, off by default) | Microphone + microphone foreground service, wake lock, full-screen notification | you switch it on in Settings → This phone after an explanation; a permanent "Listening for Hey JARVIS" notification shows while it runs |
 
-Android does **not** allow an app to listen in the background without a visible notification. JARVIS never
-listens in the background: voice starts only from the app, the tile, the bubble or the notification's *Ask* button.
+**Hey JARVIS on Android.** Off by default. When you turn it on, JARVIS listens for "Hey JARVIS" with the app
+closed and the phone locked, like Alexa. How it works and what it costs:
+
+- The wake word is detected **on the phone** by openWakeWord models (`android/app/src/main/assets/wakeword`,
+  see the LICENSE there: the "hey jarvis" model is for personal, non-commercial use). Audio is analysed 80 ms
+  at a time and discarded; nothing is recorded or sent until the wake word is heard. Then JARVIS beeps and
+  opens (over the lock screen) and the normal voice flow listens for your command.
+- Android requires a visible notification for this. Pause or turn it off from the notification or the app.
+- Battery: the microphone and a small model run all the time (a few percent of battery a day, more on older phones).
+- To open over the lock screen without a tap, allow "Display over other apps" (the bubble permission);
+  otherwise a full-screen notification opens JARVIS, or shows "Tap to talk".
+- Android 14+ does not let a microphone service start from the background: if the phone kills it (or after a
+  reboot), open JARVIS once and it turns itself back on.
+- Some phones (Xiaomi, Oppo, Vivo, Samsung) stop background apps aggressively: set JARVIS's battery usage to
+  "Unrestricted" and allow Autostart.
+
+Without Hey JARVIS, voice starts only from the app, the tile, the bubble or the notification's *Ask* button.
 
 ### iPhone
 | Feature | Permission |

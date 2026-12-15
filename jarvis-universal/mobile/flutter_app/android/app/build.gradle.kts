@@ -74,4 +74,6 @@ flutter {
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    // on-device "Hey JARVIS" wake word (WakeWordService / HeyJarvisDetector)
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
 }

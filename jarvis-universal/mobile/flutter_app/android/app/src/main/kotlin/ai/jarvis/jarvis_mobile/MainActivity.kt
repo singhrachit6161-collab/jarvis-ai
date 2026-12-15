@@ -50,6 +50,13 @@ class MainActivity : FlutterActivity() {
                 "openAccessibilitySettings" -> {
                     startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); result.success(true)
                 }
+                // "Hey JARVIS" (always-listening wake word, see WakeWordService)
+                "startWakeWord" -> result.success(WakeWordService.start(this))
+                "stopWakeWord" -> { WakeWordService.stop(this); result.success(true) }
+                "wakeWordRunning" -> result.success(WakeWordService.running)
+                "wakeWordError" -> result.success(WakeWordService.lastError)
+                "pauseWakeWord" -> { WakeWordService.pauseForApp(); result.success(true) }
+                "resumeWakeWord" -> { WakeWordService.resumeForApp(); result.success(true) }
                 "globalActions" -> result.success(JarvisAccessibilityService.ACTIONS.keys.toList())
                 "globalAction" -> {
                     val name = call.argument<String>("name") ?: ""
@@ -67,8 +74,28 @@ class MainActivity : FlutterActivity() {
         handleIntent(intent)
     }
 
+    /** Opened by "Hey JARVIS": show over the lock screen and turn the screen on, for this visit only. */
+    private fun showOverLockScreen(on: Boolean) {
+        if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(on); setTurnScreenOn(on) }
+        else {
+            @Suppress("DEPRECATION")
+            val flags = android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            if (on) window.addFlags(flags) else window.clearFlags(flags)
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        showOverLockScreen(false)   // the next normal visit needs the phone unlocked as usual
+    }
+
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
+        if (intent.getBooleanExtra(WakeWordService.EXTRA_WAKE, false)) {
+            intent.removeExtra(WakeWordService.EXTRA_WAKE)
+            showOverLockScreen(true)
+            getSystemService(android.app.NotificationManager::class.java).cancel(WakeWordService.ALERT_ID)
+        }
         val event: Map<String, String>? = when {
             intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true -> {
                 val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.take(8000)

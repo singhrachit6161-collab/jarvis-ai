@@ -30,7 +30,7 @@ class MobileApp extends StatefulWidget {
 class _MobileAppState extends State<MobileApp> with WidgetsBindingObserver {
   final _nav = GlobalKey<NavigatorState>();
   StreamSubscription? _actions;
-  bool _service = false, _bubble = false, _overlayAllowed = false;
+  bool _service = false, _bubble = false, _overlayAllowed = false, _wake = false;
 
   JarvisController get c => widget.c;
 
@@ -41,6 +41,8 @@ class _MobileAppState extends State<MobileApp> with WidgetsBindingObserver {
     _actions = NativeBridge.actions.listen(_onAction);
     _refreshNative();
     if (c.prefs.get<bool>('android_service') == true) NativeBridge.startService();
+    // "Hey JARVIS" can only (re)start while the app is on screen, so turn it back on at launch.
+    if (c.prefs.get<bool>('android_wake') == true) NativeBridge.startWakeWord().then((_) => _refreshNative());
     c.addListener(_onController);
     _onController();
   }
@@ -89,8 +91,10 @@ class _MobileAppState extends State<MobileApp> with WidgetsBindingObserver {
     final service = await NativeBridge.serviceRunning();
     final bubble = await NativeBridge.bubbleShowing();
     final overlay = await NativeBridge.canDrawOverlays();
+    final wake = await NativeBridge.wakeWordRunning();
     if (mounted) {
       setState(() {
+        _wake = wake;
         _service = service;
         _bubble = bubble;
         _overlayAllowed = overlay;
@@ -133,6 +137,42 @@ class _MobileAppState extends State<MobileApp> with WidgetsBindingObserver {
     on ? await NativeBridge.startService() : await NativeBridge.stopService();
     await Future.delayed(const Duration(milliseconds: 300));
     await _refreshNative();
+  }
+
+  Future<void> _toggleWake(BuildContext ctx, bool on) async {
+    if (!on) {
+      await c.prefs.set('android_wake', false);
+      await NativeBridge.stopWakeWord();
+      await Future.delayed(const Duration(milliseconds: 300));
+      return _refreshNative();
+    }
+    final ok = await confirmDialog(
+      ctx,
+      'Hey JARVIS (always listening)',
+      'JARVIS will keep the microphone on and listen for "Hey JARVIS", also when the app is closed and the '
+          'phone is locked, like Alexa.\n\n'
+          '• The sound is checked on this phone only and thrown away. Nothing is recorded or sent until you say '
+          '"Hey JARVIS".\n'
+          '• Android shows a permanent "Listening for Hey JARVIS" notification. Pause or turn it off there at any time.\n'
+          '• It uses extra battery (a few percent a day).\n'
+          '• To open over the lock screen without a tap, also allow "Display over other apps" (the floating bubble '
+          'permission).',
+      ok: 'Turn on',
+    );
+    if (!ok) return;
+    if (!await widget.bridge.ensureMicrophone()) {
+      _snack('JARVIS needs the microphone permission for Hey JARVIS.');
+      return;
+    }
+    await c.prefs.set('android_wake', true);
+    final started = await NativeBridge.startWakeWord();
+    await Future.delayed(const Duration(milliseconds: 600));
+    await _refreshNative();
+    if (!started || !_wake) {
+      _snack('Could not start Hey JARVIS: ${await NativeBridge.wakeWordError() ?? 'unknown error'}');
+    } else {
+      _snack('Say "Hey JARVIS" any time.');
+    }
   }
 
   Future<void> _toggleBubble(bool on) async {
@@ -182,8 +222,19 @@ class _MobileAppState extends State<MobileApp> with WidgetsBindingObserver {
               title: const Text('Stay connected in the background'),
               subtitle: const Text(
                   'Shows a permanent notification with Ask and Emergency stop buttons, so commands from your other devices '
-                  'arrive when the app is closed. It never listens in the background. Uses some battery.',
+                  'arrive when the app is closed. It does not use the microphone (see Hey JARVIS below). Uses some battery.',
                   style: TextStyle(color: JColors.dim, fontSize: 12.5)),
+            ),
+            SwitchListTile(
+              value: _wake,
+              onChanged: (on) => _toggleWake(ctx, on),
+              secondary: const Icon(Icons.record_voice_over_rounded, color: JColors.cyan),
+              title: const Text('Hey JARVIS (always listening)'),
+              subtitle: Text(
+                  'Say "Hey JARVIS" with the app closed or the phone locked. Checked on this phone only; '
+                  'shows a permanent notification; uses some battery.'
+                  '${_wake && !_overlayAllowed ? ' Allow "Display over other apps" (Floating bubble) so it opens without a tap.' : ''}',
+                  style: const TextStyle(color: JColors.dim, fontSize: 12.5)),
             ),
             SwitchListTile(
               value: _bubble,

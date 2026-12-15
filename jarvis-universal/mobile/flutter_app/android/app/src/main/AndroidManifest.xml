@@ -8,6 +8,11 @@
     <!-- Optional background connection (you turn it on in Settings > This phone) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <!-- Optional "Hey JARVIS" wake word (off by default; you turn it on in Settings > This phone).
+         Android requires a microphone foreground service with a permanent notification for it. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
     <!-- Optional floating bubble ("Display over other apps", granted by you in system settings) -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
 
@@ -48,6 +53,11 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps the user's personal assistant connected so commands and notes from the user's other devices arrive in real time. Started only when the user enables it." />
         </service>
+
+        <service
+            android:name=".WakeWordService"
+            android:exported="false"
+            android:foregroundServiceType="microphone"/>
 
         <service android:name=".BubbleService" android:exported="false"/>
 

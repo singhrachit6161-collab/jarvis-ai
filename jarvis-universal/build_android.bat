@@ -26,7 +26,9 @@ if "%MODE%"=="release" if /I "%SERVER:~0,5%"=="http:" (
   exit /b 1
 )
 call flutter pub get || exit /b 1
-call flutter build apk --%MODE% --dart-define=JARVIS_SERVER=%SERVER% || exit /b 1
+rem one APK per processor type keeps each one small (the Hey JARVIS engine is large)
+call flutter build apk --%MODE% --split-per-abi --dart-define=JARVIS_SERVER=%SERVER% || exit /b 1
 echo.
-echo APK: mobile\flutter_app\build\app\outputs\flutter-apk\app-%MODE%.apk
+echo APK for almost every phone: mobile\flutter_app\build\app\outputs\flutter-apk\app-arm64-v8a-%MODE%.apk
+echo Very old 32-bit phones: app-armeabi-v7a-%MODE%.apk
 echo Copy it to your phone and open it (allow "Install unknown apps" for your file manager when asked).
