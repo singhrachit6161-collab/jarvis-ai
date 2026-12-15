@@ -269,7 +269,7 @@ function openAction(msg, a) {
 }
 
 // ---- Music / video player (YouTube IFrame API) ----
-let ytApi = null, player = null, pendingPlay = null;
+let ytApi = null, player = null, pendingPlay = null, vol = 100, queue = null;
 function loadYtApi() {
   if (!ytApi) ytApi = new Promise((resolve, reject) => {
     window.onYouTubeIframeAPIReady = () => resolve(window.YT);
@@ -279,7 +279,8 @@ function loadYtApi() {
   });
   return ytApi;
 }
-const duck = (on) => { try { player?.setVolume(on ? 15 : 100); } catch {} };
+const duck = (on) => { try { player?.setVolume(on ? Math.min(15, vol) : vol); } catch {} };
+const isPlaying = () => { try { return player?.getPlayerState?.() === 1; } catch { return false; } };
 
 function playAction(msg, a) {
   const vids = (a.videos || []).filter((v) => /^[A-Za-z0-9_-]{11}$/.test(v.id || ""));
@@ -293,32 +294,94 @@ function playAction(msg, a) {
   msg.append(box, note, btn);
   log.scrollTop = log.scrollHeight;
   try { player?.stopVideo(); } catch {}
-  let i = 0;
+  let i = 0, started = false;
+  const go = (n) => { i = n; note.textContent = vids[i].title; btn.href = "https://www.youtube.com/watch?v=" + vids[i].id; player.loadVideoById(vids[i].id); };
+  queue = { vids, go, get i() { return i; } };
   loadYtApi().then((YT) => {
     player = new YT.Player(slot, {
       videoId: vids[0].id, playerVars: { autoplay: 0, playsinline: 1, rel: 0 },
       events: {
         onReady: () => { pendingPlay = () => { duck(false); player.playVideo(); }; if (!speaking()) startPending(); },
-        onStateChange: (e) => { if (e.data === YT.PlayerState.PLAYING) note.textContent = "\u25B6 " + (vids[i].title || a.query); },
+        onStateChange: (e) => {
+          if (e.data !== YT.PlayerState.PLAYING) return;
+          started = true;
+          note.textContent = "\u25B6 " + (vids[i].title || a.query) + (handsFree ? "  \u2014  say \u201CJarvis \u2026\u201D to give a command" : "");
+          if (handsFree) setTimeout(startWakeListening, 800);
+        },
         // 101/150: the owner does not allow playing on other sites. Try the next result.
         onError: () => {
-          if (++i < vids.length) { note.textContent = vids[i].title; btn.href = "https://www.youtube.com/watch?v=" + vids[i].id; player.loadVideoById(vids[i].id); }
+          if (i + 1 < vids.length) go(i + 1);
           else note.textContent = "This video can only be played on YouTube: tap Open in YouTube.";
         },
       },
     });
     // Browsers that block autoplay (iPhone) leave the player paused: say so.
-    setTimeout(() => { try { if (player.getPlayerState?.() !== YT.PlayerState.PLAYING && !speaking()) note.textContent = "Tap \u25B6 to play: " + (vids[i].title || a.query); } catch {} }, 6000);
+    setTimeout(() => { try { if (!started && !speaking()) note.textContent = "Tap \u25B6 to play: " + (vids[i].title || a.query); } catch {} }, 6000);
   }).catch((e) => { box.remove(); note.textContent = e.message + ". Tap Open in YouTube."; });
 }
 const speaking = () => audio && !audio.paused && !audio.ended;
 function startPending() { const f = pendingPlay; pendingPlay = null; if (f) try { f(); } catch {} }
 
+function videoCommand(raw) {
+  const t = raw.toLowerCase().replace(/[.!?,]/g, " ").replace(/\s+/g, " ").trim();
+  const P = (re) => re.test(t);
+  try {
+    if (P(/^(resume|continue|play|chalao|chalu karo|phir se chalao)( (it|the )?(music|song|gaana|video|episode))?$/)) { player.playVideo(); return "Resuming, Sir."; }
+    if (P(/^(stop|pause|band karo|ruko|roko|rok do)( (the )?(music|song|gaana|video|episode))?$|^(music|song|gaana|video|episode) (stop|pause|band karo|roko|rok do)$/)) { player.pauseVideo(); return "Paused, Sir."; }
+    if (P(/^(next|skip|agla|agli)( (one|video|episode|song|gaana|wala))?( (chalao|lagao|play karo))?$|^(next|agla|agli) (episode|video|song|gaana)/)) {
+      if (queue && queue.i + 1 < queue.vids.length) { queue.go(queue.i + 1); return "Next one, Sir."; }
+      return null;   // nothing queued: let the AI find it
+    }
+    if (P(/^(previous|pichla|pichli|peechla)( (one|video|episode|song|gaana|wala))?/)) {
+      if (queue && queue.i > 0) { queue.go(queue.i - 1); return "Going back, Sir."; } return "This is the first one, Sir.";
+    }
+    if (P(/^unmute|awaaz (on|chalu)/)) { player.unMute(); return "Sound on, Sir."; }
+    if (P(/^mute|awaaz band/)) { player.mute(); return "Muted, Sir."; }
+    if (P(/(volume|awaaz|aawaz|sound|aawaj|awaj) ?(up|badhao|badha do|tez|zyada|full)|^louder/)) { if (vol >= 100) { player.unMute(); return "Volume is already at maximum, Sir."; } vol = /full/.test(t) ? 100 : Math.min(100, vol + 20); player.unMute(); player.setVolume(vol); return `Volume ${vol}%, Sir.`; }
+    if (P(/(volume|awaaz|aawaz|sound|aawaj|awaj) ?(down|kam|kam karo|dheere|dheemi|halki)|^(quieter|softer)/)) { vol = Math.max(10, vol - 20); player.setVolume(vol); return `Volume ${vol}%, Sir.`; }
+    const sec = (t.match(/(\d+)\s*(sec|second|seconds|minute|minutes|min)?/) || []);
+    const amount = sec[1] ? (+sec[1]) * (/min/.test(sec[2] || "") ? 60 : 1) : 10;
+    if (P(/^(forward|skip ahead|aage|aage karo|aage badhao)|(forward|aage)$/)) { player.seekTo(player.getCurrentTime() + amount, true); return `Forward ${amount} seconds, Sir.`; }
+    if (P(/^(rewind|back|peeche|piche)|(rewind|peeche|piche)( karo)?$/)) { player.seekTo(Math.max(0, player.getCurrentTime() - amount), true); return `Back ${amount} seconds, Sir.`; }
+    if (P(/^(restart|start over|shuru se|starting se)/)) { player.seekTo(0, true); player.playVideo(); return "From the start, Sir."; }
+  } catch { return null; }
+  return null;
+}
+
+// While a video plays in hands-free mode, JARVIS listens in the background and only
+// acts on what follows its name ("Jarvis, next episode"), so the video's own sound
+// is not taken as a command.
+const WAKE = /(?:^|\s)(?:hey |ok |okay )?(?:jarvis|jarvish|jarwis|jaarvis|जार्विस|जारविस)[\s,.!:]*(.*)$/i;
+let wakeRec = null;
+function startWakeListening() {
+  if (!SR || rec || wakeRec || !handsFree || !isPlaying()) return;
+  const r = new SR(); wakeRec = r;
+  r.lang = lang; r.continuous = true; r.interimResults = false;
+  let heard = null;
+  r.onresult = (e) => {
+    for (let k = e.resultIndex; k < e.results.length; k++) {
+      if (!e.results[k].isFinal) continue;
+      const m = e.results[k][0].transcript.match(WAKE);
+      if (m) { heard = m[1].trim(); r.stop(); return; }
+    }
+  };
+  r.onerror = (e) => { if (e.error === "not-allowed" || e.error === "service-not-allowed") setHands(false); };
+  r.onend = () => {
+    wakeRec = null;
+    if (heard === null) { if (handsFree && isPlaying()) setTimeout(startWakeListening, 400); return; }
+    if (heard) send(heard, true);      // "Jarvis, next episode"
+    else { silentRounds = 0; startListening(); }   // just "Jarvis": listen for the command
+  };
+  try { r.start(); } catch { wakeRec = null; }
+}
+function stopWakeListening() { if (wakeRec) { const r = wakeRec; r.onend = () => { wakeRec = null; }; r.abort(); } }
+
 // Called when JARVIS has finished answering (spoken or not).
 function turnDone() {
   setState("idle");
   duck(false);
-  if (pendingPlay) { startPending(); return; }   // the song starts after JARVIS speaks; no listening over music
+  if (pendingPlay) { startPending(); return; }   // the song starts after JARVIS speaks
+  if (handsFree && isPlaying()) { setTimeout(startWakeListening, 500); return; }
   if (handsFree && lastFromVoice) setTimeout(() => { if (handsFree && !rec) startListening(); }, 350);
 }
 
@@ -344,13 +407,12 @@ async function speak(text) {
 async function send(text, fromVoice = false) {
   text = text.trim();
   if (!text) return;
-  // "stop music" / "gaana band karo" / "pause": handled here, no need to ask the AI.
-  if (player && /^(stop|pause|band karo|ruko|resume|continue|chalao)( (the )?(music|song|gaana|video))?[.! ]*$|^(music|song|gaana|video) (stop|pause|band karo|chalao)[.! ]*$/i.test(text)) {
-    add("user", text); input.value = "";
-    const resume = /resume|continue|chalao/i.test(text);
-    try { resume ? player.playVideo() : player.pauseVideo(); } catch {}
-    duck(false);
-    add("jarvis", resume ? "Resuming, Sir." : "Paused, Sir.");
+  // Player controls ("pause", "next episode", "awaaz badhao", "aage 30 second"...) are
+  // handled here at once, without asking the AI.
+  const done = player && videoCommand(text);
+  if (done) {
+    add("user", text); input.value = ""; add("jarvis", done);
+    lastFromVoice = fromVoice; turnDone();
     return;
   }
   lastFromVoice = fromVoice;
@@ -404,10 +466,12 @@ function paintHands() {
 function setHands(on) {
   handsFree = on; localStorage.setItem("jarvis.hands", on ? "on" : "off"); paintHands();
   if (!on && rec) rec.stop();
+  if (!on) stopWakeListening(); else if (isPlaying()) setTimeout(startWakeListening, 300);
 }
 
 function startListening() {
   if (!SR || rec) return;
+  stopWakeListening();
   audio?.pause();
   duck(true);
   input.value = "";
@@ -423,6 +487,7 @@ function startListening() {
     const said = input.value.trim();
     if (!said) {
       duck(false);
+      if (handsFree && isPlaying()) { silentRounds = 0; return setTimeout(startWakeListening, 300); }
       // Nothing heard: try once more, then pause hands-free so the mic is not left on.
       if (handsFree && ++silentRounds < 2) return setTimeout(startListening, 300);
       if (handsFree) { setHands(false); add("jarvis", "Hands-free paused. Tap Hands-free or the mic when you need me."); }
@@ -440,7 +505,7 @@ if (!SR) {
   handsBtn.style.display = "none";
 } else {
   mic.onclick = () => { if (rec) rec.stop(); else startListening(); };
-  handsBtn.onclick = () => { setHands(!handsFree); if (handsFree) { silentRounds = 0; startListening(); } };
+  handsBtn.onclick = () => { setHands(!handsFree); if (handsFree && !isPlaying()) { silentRounds = 0; startListening(); } };
   paintHands();
 }
 
