@@ -39,6 +39,18 @@ def test_routes():
     assert route("Chrome kholo").tool == "open_app"
     assert route("what time is it").tool == "get_datetime"
     assert route("Hey Jarvis, remember that my sister lives in Pune").tool == "remember"
+    assert route("what's on my screen?").tool == "look_at_screen"
+    assert route("screen pe kya dikh raha hai").tool == "look_at_screen"
+
+
+def test_look_at_screen_needs_confirmation():
+    from unittest.mock import MagicMock as M
+    from app.config import Settings
+    from core.builtin_tools import build_registry
+    from core.tool_registry import Risk
+    reg = build_registry(settings=Settings(), memory=M(), weather=M(), search=M(), monitor=M(), launcher=M(),
+                         files=M(), keyboard=M(), system=M(), browser=M())
+    assert reg.get("look_at_screen").risk == Risk.CONFIRM
 
 
 # ---------------- local API ----------------

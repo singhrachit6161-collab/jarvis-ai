@@ -1,17 +1,19 @@
-# jarvis_mobile
+# JARVIS for Android and iPhone (Flutter)
 
-A new Flutter project.
+Chat, voice (on-device speech recognition and TTS, Hindi and English), shared memory, devices and remote commands.
 
-## Getting Started
+Native modules:
+- `android/app/src/main/kotlin/ai/jarvis/jarvis_mobile/`: foreground service with notification actions, floating bubble,
+  Quick Settings tile, share target, and an optional accessibility service (with consent).
+- `ios/`: Siri / App Intents, widgets, share extension and push notifications.
+  See `docs/IOS_SETUP.md` for the two Xcode targets to add.
 
-This project is a starting point for a Flutter application.
+Both platforms use the channels `jarvis/native` (methods) and `jarvis/actions` (events). Dart code is in `lib/native_bridge.dart` and `lib/mobile_bridge.dart`.
 
-A few resources to get you started if this is your first Flutter project:
+```bash
+flutter pub get
+flutter run --dart-define=JARVIS_SERVER=http://<pc-lan-ip>:8000        # debug build: http allowed
+flutter build apk --release --dart-define=JARVIS_SERVER=https://jarvis.example.com
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+`build_android.bat` in the project root wraps the release build. Permissions are explained in `docs/PERMISSIONS_AND_COSTS.md`.

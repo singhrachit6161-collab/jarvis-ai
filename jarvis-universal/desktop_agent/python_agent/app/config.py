@@ -50,6 +50,7 @@ class AISettings:
     context_messages: int = 16          # recent messages sent with each request
     request_timeout: float = 120.0      # seconds
     think: bool = False                 # Qwen3 "thinking" mode (slower)
+    vision_model: str = ""              # for "what's on my screen"; empty = chat model (qwen3.5 has vision)
     max_tool_steps: int = 5
 
 

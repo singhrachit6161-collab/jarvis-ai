@@ -55,6 +55,8 @@ SEARCH = [
     re.compile(r"^(?P<q>.{2,}?)\s+(?:search\s+karo|search\s+kar\s+do|dhundo|khojo|google\s+karo)(?:\s+internet\s+(?:pe|par))?[.!]?$", re.I),
     re.compile(r"^(?P<q>.{2,}?)\s+(?:इंटरनेट\s+(?:पर|पे)\s+)?(?:सर्च\s+करो|खोजो|ढूंढो)[।.!]?$"),
 ]
+SCREEN = re.compile(r"\b(what(?:'s| is) on (?:my|the) screen|look at (?:my|the) screen|read (?:my|the) screen|"
+                    r"screen (?:pe|par|me|mein) kya (?:hai|dikh raha)|is screen ko (?:dekho|padho))\b|स्क्रीन (?:पर|में) क्या", re.I)
 NEWS = re.compile(r"\b(news|headlines|khabar|samachar)\b|ख़बर|खबर|समाचार", re.I)
 
 
@@ -100,6 +102,9 @@ def route(text: str, custom_apps: dict[str, str] | None = None) -> Intent | None
         m = p.match(t)
         if m:
             return Intent("remember", {"content": m["x"].strip(" .,!।")})
+
+    if SCREEN.search(t):
+        return Intent("look_at_screen", {"question": t})
 
     expr = find_expression(t)
     if expr is not None:

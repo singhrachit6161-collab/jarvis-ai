@@ -11,6 +11,7 @@ python-dotenv>=1.0
 
 # system / automation (each action is permission-checked and logged)
 psutil>=5.9
+pillow>=10.0         # screen capture for "what is on my screen"
 pyautogui>=0.9.54      # keyboard / mouse / screenshot (off until enabled in Settings)
 pyperclip>=1.9
 screen-brightness-control>=0.23 ; sys_platform == "win32"

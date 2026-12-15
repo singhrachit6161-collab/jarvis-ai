@@ -108,6 +108,20 @@ def build_registry(*, settings, memory, weather, search, monitor, launcher, file
     add(Tool("take_screenshot", "Save a screenshot of the screen to JARVIS's screenshots folder.", _obj({}),
              keyboard.screenshot, risk=Risk.LOW, category="automation"))
 
+    def look(question: str = "") -> str:
+        from core.tool_registry import ToolError
+        from services.screen_vision import ScreenVision, VisionError
+        try:
+            return ScreenVision(settings.ai).ask(question)
+        except VisionError as e:
+            raise ToolError(str(e)) from e
+
+    add(Tool("look_at_screen", "Look at the user's screen and answer a question about it (read an error, summarize "
+             "a page, say which app is open). Analysed by a local model; asks the user first.",
+             _obj({"question": S("What to find out about the screen", maxLength=500)}),
+             look, risk=Risk.CONFIRM, category="automation",
+             describe_action=lambda a: "Let JARVIS look at your screen" + (f": {a['question']}" if a.get("question") else "")))
+
     # ---- system ------------------------------------------------------------------
     add(Tool("set_volume", "Change system volume.",
              _obj({"action": S("up, down or mute", enum=["up", "down", "mute"]), "steps": I("1-25", minimum=1, maximum=25)},

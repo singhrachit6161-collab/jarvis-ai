@@ -25,7 +25,7 @@ log = logging.getLogger("jarvis.cloud")
 
 # Actions other devices may trigger here. Deleting files and power actions are local-only.
 REMOTE_ACTIONS = [
-    "open_app", "open_website", "youtube_search", "google_search_in_browser", "open_folder", "take_screenshot",
+    "open_app", "open_website", "youtube_search", "google_search_in_browser", "open_folder", "take_screenshot", "look_at_screen",
     "system_status", "search_files", "set_volume", "set_brightness", "play_youtube", "type_text", "press_shortcut",
 ]
 

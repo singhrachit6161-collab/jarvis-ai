@@ -72,7 +72,7 @@ ACTION_ARGS = {
     "youtube_search": '{"query": "..."}', "google_search_in_browser": '{"query": "..."}', "play_youtube": '{"query": "..."}',
     "search_files": '{"pattern": "*.pdf", "folder": "documents"}', "set_volume": '{"action": "up|down|mute", "steps": 5}',
     "set_brightness": '{"level": 70}', "type_text": '{"text": "..."}', "press_shortcut": '{"action": "copy"}',
-    "take_screenshot": "{}", "system_status": "{}", "notify": '{"title": "...", "body": "..."}',
+    "take_screenshot": "{}", "system_status": "{}", "look_at_screen": '{"question": "what error is shown?"}', "notify": '{"title": "...", "body": "..."}',
     "open_url": '{"url": "https://..."}',
     "phone_action": '{"name": "back|home|recents|notifications|quick_settings|lock_screen|screenshot"}',
 }
