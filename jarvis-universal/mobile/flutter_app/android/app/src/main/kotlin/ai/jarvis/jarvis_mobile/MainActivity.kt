@@ -57,6 +57,11 @@ class MainActivity : FlutterActivity() {
                 "wakeWordError" -> result.success(WakeWordService.lastError)
                 "pauseWakeWord" -> { WakeWordService.pauseForApp(); result.success(true) }
                 "resumeWakeWord" -> { WakeWordService.resumeForApp(); result.success(true) }
+                "wakeWordStats" -> result.success(WakeWordService.stats())
+                "wakeWordTest" -> { WakeWordService.testMode = call.argument<Boolean>("on") == true; result.success(true) }
+                "setWakeSensitivity" -> {
+                    WakeWordService.setSensitivity(this, (call.argument<Double>("threshold") ?: 0.35).toFloat()); result.success(true)
+                }
                 "globalActions" -> result.success(JarvisAccessibilityService.ACTIONS.keys.toList())
                 "globalAction" -> {
                     val name = call.argument<String>("name") ?: ""

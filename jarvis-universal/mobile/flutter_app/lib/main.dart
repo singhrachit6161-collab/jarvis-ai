@@ -6,6 +6,7 @@ import 'package:jarvis_core/jarvis_core.dart';
 
 import 'native_bridge.dart';
 import 'mobile_bridge.dart';
+import 'wake_test.dart';
 
 /// Server address can be baked in at build time:  flutter build apk --dart-define=JARVIS_SERVER=https://jarvis.example.com
 const defaultServer = String.fromEnvironment('JARVIS_SERVER', defaultValue: 'http://10.0.2.2:8000');
@@ -180,8 +181,8 @@ class _MobileAppState extends State<MobileApp> with WidgetsBindingObserver {
     await _refreshNative();
     if (!started || !_wake) {
       _snack('Could not start Hey JARVIS: ${await NativeBridge.wakeWordError() ?? 'unknown error'}');
-    } else {
-      _snack('Say "Hey JARVIS" any time.');
+    } else if (ctx.mounted) {
+      await showWakeTest(ctx, onSensitivity: NativeBridge.setWakeSensitivity);
     }
   }
 
@@ -246,6 +247,14 @@ class _MobileAppState extends State<MobileApp> with WidgetsBindingObserver {
                   '${_wake && !_overlayAllowed ? ' Allow "Display over other apps" (Floating bubble) so it opens without a tap.' : ''}',
                   style: const TextStyle(color: JColors.dim, fontSize: 12.5)),
             ),
+            if (_wake)
+              ListTile(
+                leading: const Icon(Icons.graphic_eq_rounded, color: JColors.cyan),
+                title: const Text('Test Hey JARVIS and sensitivity'),
+                subtitle: const Text('See if the microphone hears you and how well "Hey JARVIS" is recognised.',
+                    style: TextStyle(color: JColors.dim, fontSize: 12.5)),
+                onTap: () => showWakeTest(ctx, onSensitivity: NativeBridge.setWakeSensitivity),
+              ),
             SwitchListTile(
               value: _bubble,
               onChanged: _toggleBubble,

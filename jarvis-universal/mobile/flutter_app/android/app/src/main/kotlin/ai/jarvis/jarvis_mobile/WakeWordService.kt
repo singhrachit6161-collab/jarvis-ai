@@ -49,10 +49,33 @@ class WakeWordService : Service() {
         const val ACTION_PAUSE = "ai.jarvis.WAKE_PAUSE"      // from the notification: pause until "Resume"
         const val ACTION_RESUME = "ai.jarvis.WAKE_RESUME"
         const val EXTRA_WAKE = "ai.jarvis.FROM_WAKE"
-        const val THRESHOLD = 0.5f
+        /** Score needed to wake. 0.5 = openWakeWord default; lower wakes more easily (and more often by mistake). */
+        @Volatile var threshold = 0.35f
         private const val AUTO_RESUME_MS = 45_000L         // if the app never says it is done listening
 
         @Volatile var running = false
+        // Live numbers for the app's "Test Hey JARVIS" screen
+        @Volatile var level = 0f            // microphone loudness 0..1
+        @Volatile var score = 0f            // highest "hey jarvis" score since the app last asked, 0..1
+        @Volatile var detections = 0
+        @Volatile var listening = false     // the microphone is open right now
+        /** While the app's test screen is open, a detection is only counted (JARVIS does not open). */
+        @Volatile var testMode = false
+
+        fun setSensitivity(ctx: Context, t: Float) {
+            threshold = t.coerceIn(0.05f, 0.9f)
+            prefs(ctx).edit().putFloat("threshold", threshold).apply()
+        }
+
+        fun stats(): Map<String, Any?> {
+            val peak = score
+            score = 0f
+            return statsWith(peak)
+        }
+        private fun statsWith(peak: Float): Map<String, Any?> = mapOf(
+            "running" to running, "listening" to listening, "level" to level.toDouble(), "score" to peak.toDouble(),
+            "threshold" to threshold.toDouble(), "detections" to detections, "error" to lastError,
+        )
         @Volatile var lastError: String? = null
         @Volatile private var service: WakeWordService? = null
 
@@ -68,6 +91,7 @@ class WakeWordService : Service() {
 
         /** Must be called while the app is on screen (Android does not let the mic start from the background). */
         fun start(ctx: Context): Boolean {
+            threshold = prefs(ctx).getFloat("threshold", threshold)
             if (!hasMic(ctx)) { lastError = "Microphone permission is not granted."; return false }
             if (prefs(ctx).getBoolean(STARTING, false)) {
                 prefs(ctx).edit().putBoolean(STARTING, false).commit()
@@ -129,6 +153,7 @@ class WakeWordService : Service() {
         thread?.interrupt()
         thread = null
         running = false
+        listening = false
         if (service === this) service = null
         wakeLock?.let { if (it.isHeld) it.release() }
         super.onDestroy()
@@ -158,6 +183,7 @@ class WakeWordService : Service() {
                 if (paused()) {
                     // release the microphone so the app's own listening (or another app) can use it
                     rec?.run { stop(); release() }; rec = null
+                    listening = false; level = 0f
                     Thread.sleep(250); continue
                 }
                 if (rec == null) {
@@ -168,6 +194,7 @@ class WakeWordService : Service() {
                     }
                     rec.startRecording()
                     detector.reset()
+                    listening = true
                 }
                 var got = 0
                 while (got < frame.size && !quit) {
@@ -175,12 +202,23 @@ class WakeWordService : Service() {
                     if (n <= 0) break
                     got += n
                 }
-                if (got < frame.size) { rec.run { stop(); release() }; rec = null; Thread.sleep(500); continue }
-                val score = detector.process(frame)
+                if (got < frame.size) { rec.run { stop(); release() }; rec = null; listening = false; Thread.sleep(500); continue }
+                var sum = 0.0
+                for (v in frame) sum += v.toDouble() * v
+                level = (Math.sqrt(sum / frame.size) / 8000.0).toFloat().coerceIn(0f, 1f)
+                val s = detector.process(frame)
+                if (s > score) score = s
                 if (!engineOk) { engineOk = true; prefs(this).edit().putBoolean(STARTING, false).apply() }
-                if (score >= THRESHOLD) {
+                if (s >= threshold && testMode) {
+                    detections++
+                    detector.reset()           // count once per phrase
+                    continue
+                }
+                if (s >= threshold) {
+                    detections++
                     holdUntil = SystemClock.elapsedRealtime() + AUTO_RESUME_MS
                     rec.run { stop(); release() }; rec = null
+                    listening = false; level = 0f
                     onWake()
                 }
             }

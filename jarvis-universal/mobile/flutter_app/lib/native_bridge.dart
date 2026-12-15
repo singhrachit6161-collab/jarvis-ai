@@ -47,6 +47,11 @@ class NativeBridge {
   /// Free the microphone while the app itself listens, then hand it back.
   static Future<void> pauseWakeWord() => _call('pauseWakeWord');
   static Future<void> resumeWakeWord() => _call('resumeWakeWord');
+  /// Live numbers for the test screen: running, listening, level, score, threshold, detections, error.
+  static Future<Map<String, dynamic>> wakeWordStats() async =>
+      Map<String, dynamic>.from(await _call<Map>('wakeWordStats') ?? const {});
+  static Future<void> wakeWordTest(bool on) => _call('wakeWordTest', {'on': on});
+  static Future<void> setWakeSensitivity(double threshold) => _call('setWakeSensitivity', {'threshold': threshold});
 
   // floating bubble
   static Future<bool> canDrawOverlays() async => await _call<bool>('canDrawOverlays') ?? false;
