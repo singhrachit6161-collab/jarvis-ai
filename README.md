@@ -41,6 +41,7 @@ jarvis ask -y "Design a futuristic landing page for a coffee shop as index.html"
 
 ## Voice
 
-JARVIS speaks with ElevenLabs voice `iWNf11sz1GrUE4ppxTOL` (set in `[speech]` in
-`jarvis/config.toml`). Set `ELEVENLABS_API_KEY` to your ElevenLabs key, then ask e.g.
+JARVIS speaks with ElevenLabs's free "George" voice with Hindi pronunciation (set in `[speech]` in
+`jarvis/config.toml`; model and language via `ELEVENLABS_MODEL` / `ELEVENLABS_LANGUAGE`,
+defaults `eleven_turbo_v2_5` / `hi`). Set `ELEVENLABS_API_KEY` to your ElevenLabs key, then ask e.g.
 `jarvis ask -y "Say good morning out loud and save it as morning.mp3"`.

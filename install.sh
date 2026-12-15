@@ -19,6 +19,11 @@ fi
 sed -i.bak 's/parts = getattr(candidates\[0\].content, "parts", \[\])$/parts = getattr(candidates[0].content, "parts", None) or []/' \
   "$OJ_DIR/src/openjarvis/engine/cloud.py"
 
+# Let ElevenLabs take a language_code (ELEVENLABS_LANGUAGE, e.g. "hi") for an Indian accent.
+grep -q ELEVENLABS_LANGUAGE "$OJ_DIR/src/openjarvis/speech/elevenlabs_tts.py" || \
+  sed -i.bak 's/^\( *\)"model_id": model,$/&\n\1**({"language_code": os.environ["ELEVENLABS_LANGUAGE"]} if os.environ.get("ELEVENLABS_LANGUAGE") else {}),/' \
+  "$OJ_DIR/src/openjarvis/speech/elevenlabs_tts.py"
+
 mkdir -p "$HOME/.openjarvis"
 cp "$REPO_DIR/jarvis/config.toml" "$HOME/.openjarvis/config.toml"
 cp "$REPO_DIR/jarvis/SOUL.md" "$HOME/.openjarvis/SOUL.md"
@@ -30,6 +35,9 @@ cat > "$BIN_DIR/jarvis" <<EOF
 #!/usr/bin/env bash
 # In Claude cloud sessions the network proxy injects the real ElevenLabs key.
 export ELEVENLABS_API_KEY="\${ELEVENLABS_API_KEY:-proxy-injected}"
+# George voice + Hindi pronunciation = Indian-flavoured JARVIS.
+export ELEVENLABS_MODEL="\${ELEVENLABS_MODEL:-eleven_turbo_v2_5}"
+export ELEVENLABS_LANGUAGE="\${ELEVENLABS_LANGUAGE:-hi}"
 exec uv run --quiet --project "$OJ_DIR" jarvis "\$@"
 EOF
 chmod +x "$BIN_DIR/jarvis"

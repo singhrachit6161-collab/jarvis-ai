@@ -30,7 +30,7 @@ enabled = [
 
 [speech]
 tts_backend = "elevenlabs"
-voice_id = "iWNf11sz1GrUE4ppxTOL"    # https://elevenlabs.io/voices/iWNf11sz1GrUE4ppxTOL
+voice_id = "JBFqnCBsd6RMkjVDRZzb"    # George (free). Paid-plan library voice: "iWNf11sz1GrUE4ppxTOL"
 
 [tools.storage]
 default_backend = "sqlite"
