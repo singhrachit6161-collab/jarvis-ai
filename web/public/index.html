@@ -92,6 +92,10 @@
   .msg a { color: var(--cyan-soft); }
   .open-btn { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; padding: 9px 14px; border-radius: 10px;
     border: 1px solid var(--cyan); color: var(--cyan); background: rgba(0,229,255,.08); text-decoration: none; font-weight: 600; }
+  .player { margin-top: 10px; width: min(560px, 78vw); aspect-ratio: 16 / 9; border: 1px solid var(--line);
+    border-radius: 12px; overflow: hidden; background: #000; }
+  .player iframe, .player > div { width: 100%; height: 100%; border: 0; display: block; }
+  .play-note { font-size: 12px; color: var(--muted); margin-top: 6px; }
   .open-btn:hover { box-shadow: 0 0 14px rgba(0,229,255,.35); }
   .who { font-family: Orbitron, sans-serif; font-size: 10px; letter-spacing: .25em; color: var(--cyan); margin-bottom: 4px; }
   .msg p { margin: .4em 0; } .msg p:first-of-type { margin-top: 0; }
@@ -264,9 +268,57 @@ function openAction(msg, a) {
   else btn.textContent = "Tap to open " + (a.label || url.hostname) + " \u2197";
 }
 
+// ---- Music / video player (YouTube IFrame API) ----
+let ytApi = null, player = null, pendingPlay = null;
+function loadYtApi() {
+  if (!ytApi) ytApi = new Promise((resolve, reject) => {
+    window.onYouTubeIframeAPIReady = () => resolve(window.YT);
+    const s = document.createElement("script");
+    s.src = "https://www.youtube.com/iframe_api"; s.onerror = () => reject(new Error("YouTube player could not load"));
+    document.head.appendChild(s);
+  });
+  return ytApi;
+}
+const duck = (on) => { try { player?.setVolume(on ? 15 : 100); } catch {} };
+
+function playAction(msg, a) {
+  const vids = (a.videos || []).filter((v) => /^[A-Za-z0-9_-]{11}$/.test(v.id || ""));
+  if (!vids.length) return;
+  const box = document.createElement("div"); box.className = "player";
+  const slot = document.createElement("div"); box.appendChild(slot);
+  const note = document.createElement("div"); note.className = "play-note"; note.textContent = vids[0].title || a.query;
+  const btn = document.createElement("a");
+  btn.className = "open-btn"; btn.target = "_blank"; btn.rel = "noopener noreferrer";
+  btn.href = "https://www.youtube.com/watch?v=" + vids[0].id; btn.textContent = "Open in YouTube \u2197";
+  msg.append(box, note, btn);
+  log.scrollTop = log.scrollHeight;
+  try { player?.stopVideo(); } catch {}
+  let i = 0;
+  loadYtApi().then((YT) => {
+    player = new YT.Player(slot, {
+      videoId: vids[0].id, playerVars: { autoplay: 0, playsinline: 1, rel: 0 },
+      events: {
+        onReady: () => { pendingPlay = () => { duck(false); player.playVideo(); }; if (!speaking()) startPending(); },
+        onStateChange: (e) => { if (e.data === YT.PlayerState.PLAYING) note.textContent = "\u25B6 " + (vids[i].title || a.query); },
+        // 101/150: the owner does not allow playing on other sites. Try the next result.
+        onError: () => {
+          if (++i < vids.length) { note.textContent = vids[i].title; btn.href = "https://www.youtube.com/watch?v=" + vids[i].id; player.loadVideoById(vids[i].id); }
+          else note.textContent = "This video can only be played on YouTube: tap Open in YouTube.";
+        },
+      },
+    });
+    // Browsers that block autoplay (iPhone) leave the player paused: say so.
+    setTimeout(() => { try { if (player.getPlayerState?.() !== YT.PlayerState.PLAYING && !speaking()) note.textContent = "Tap \u25B6 to play: " + (vids[i].title || a.query); } catch {} }, 6000);
+  }).catch((e) => { box.remove(); note.textContent = e.message + ". Tap Open in YouTube."; });
+}
+const speaking = () => audio && !audio.paused && !audio.ended;
+function startPending() { const f = pendingPlay; pendingPlay = null; if (f) try { f(); } catch {} }
+
 // Called when JARVIS has finished answering (spoken or not).
 function turnDone() {
   setState("idle");
+  duck(false);
+  if (pendingPlay) { startPending(); return; }   // the song starts after JARVIS speaks; no listening over music
   if (handsFree && lastFromVoice) setTimeout(() => { if (handsFree && !rec) startListening(); }, 350);
 }
 
@@ -278,6 +330,7 @@ async function speak(text) {
     const url = URL.createObjectURL(await r.blob());
     audio?.pause();
     audio = new Audio(url);
+    duck(true);
     audio.onended = audio.onerror = () => { URL.revokeObjectURL(url); turnDone(); };
     setState("speaking");
     await audio.play();
@@ -291,6 +344,15 @@ async function speak(text) {
 async function send(text, fromVoice = false) {
   text = text.trim();
   if (!text) return;
+  // "stop music" / "gaana band karo" / "pause": handled here, no need to ask the AI.
+  if (player && /^(stop|pause|band karo|ruko|resume|continue|chalao)( (the )?(music|song|gaana|video))?[.! ]*$|^(music|song|gaana|video) (stop|pause|band karo|chalao)[.! ]*$/i.test(text)) {
+    add("user", text); input.value = "";
+    const resume = /resume|continue|chalao/i.test(text);
+    try { resume ? player.playVideo() : player.pauseVideo(); } catch {}
+    duck(false);
+    add("jarvis", resume ? "Resuming, Sir." : "Paused, Sir.");
+    return;
+  }
   lastFromVoice = fromVoice;
   audio?.pause();
   add("user", text);
@@ -302,7 +364,10 @@ async function send(text, fromVoice = false) {
     if (!r.ok) throw new Error(data.error || "Request failed (" + r.status + ")");
     history.push({ role: "assistant", content: data.reply });
     const msg = add("jarvis", data.reply);
-    for (const a of data.actions || []) if (a.type === "open_url") openAction(msg, a);
+    for (const a of data.actions || []) {
+      if (a.type === "open_url") openAction(msg, a);
+      else if (a.type === "play_youtube") { playAction(msg, a); lastFromVoice = false; }
+    }
     speak(data.reply);
   } catch (e) {
     history.pop();
@@ -344,6 +409,7 @@ function setHands(on) {
 function startListening() {
   if (!SR || rec) return;
   audio?.pause();
+  duck(true);
   input.value = "";
   rec = new SR(); rec.lang = lang; rec.interimResults = true;
   rec.onstart = () => { mic.classList.add("rec"); setState("listening"); };
@@ -356,13 +422,14 @@ function startListening() {
     mic.classList.remove("rec"); rec = null; setState("idle");
     const said = input.value.trim();
     if (!said) {
+      duck(false);
       // Nothing heard: try once more, then pause hands-free so the mic is not left on.
       if (handsFree && ++silentRounds < 2) return setTimeout(startListening, 300);
       if (handsFree) { setHands(false); add("jarvis", "Hands-free paused. Tap Hands-free or the mic when you need me."); }
       silentRounds = 0; return;
     }
     silentRounds = 0;
-    if (STOP_WORDS.test(said)) { input.value = ""; setHands(false); add("jarvis", "Standing by, Sir."); return; }
+    if (STOP_WORDS.test(said)) { input.value = ""; duck(false); try { player?.pauseVideo(); } catch {} setHands(false); add("jarvis", "Standing by, Sir."); return; }
     send(said, true);
   };
   rec.start();

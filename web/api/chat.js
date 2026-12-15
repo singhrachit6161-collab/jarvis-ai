@@ -3,6 +3,9 @@ import { json } from "./_util.js";
 
 // "[[open: https://...]]" lines the model adds when the user asks to open a site.
 const OPEN_TAG = /\[\[\s*open\s*:\s*([^\]\s]+)\s*\]\]/gi;
+// "[[play: song or video name]]" when the user asks to play something.
+const PLAY_TAG = /\[\[\s*play\s*:\s*([^\]\n]{1,150})\]\]/gi;
+const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 
 export function extractActions(text) {
   const actions = [];
@@ -13,7 +16,54 @@ export function extractActions(text) {
         actions.push({ type: "open_url", url: u.href, label: u.hostname.replace(/^www\./, "") });
     } catch { /* not a URL: ignore */ }
   }
-  return { reply: text.replace(OPEN_TAG, "").trim(), actions };
+  let play = null;
+  for (const m of text.matchAll(PLAY_TAG)) if (!play) play = m[1].trim();
+  return { reply: text.replace(OPEN_TAG, "").replace(PLAY_TAG, "").trim(), actions, play };
+}
+
+const searchUrl = (q) => "https://www.youtube.com/results?search_query=" + encodeURIComponent(q).replace(/%20/g, "+");
+
+// Find up to 5 videos for a search. Uses the YouTube Data API when YOUTUBE_API_KEY is
+// set (only embeddable videos); otherwise reads YouTube's public results page.
+export async function findVideos(q) {
+  const key = process.env.YOUTUBE_API_KEY;
+  if (key) {
+    const u = new URL("https://www.googleapis.com/youtube/v3/search");
+    Object.entries({ part: "snippet", type: "video", videoEmbeddable: "true", maxResults: "5", q, key })
+      .forEach(([k, v]) => u.searchParams.set(k, v));
+    const r = await fetch(u, { signal: AbortSignal.timeout(6000) });
+    const d = await r.json().catch(() => ({}));
+    return (d.items || []).map((i) => ({ id: i.id?.videoId, title: i.snippet?.title || q }))
+      .filter((v) => VIDEO_ID.test(v.id || ""));
+  }
+  const r = await fetch(searchUrl(q), {
+    signal: AbortSignal.timeout(6000),
+    headers: { "accept-language": "en-IN,en;q=0.9,hi;q=0.8", "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" },
+  });
+  if (!r.ok) return [];
+  const html = await r.text();
+  return parseResults(html);
+}
+
+export function parseResults(html) {
+  const out = [];
+  const re = /"videoRenderer":\{"videoId":"([A-Za-z0-9_-]{11})"[\s\S]{0,4000}?"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"/g;
+  for (const m of html.matchAll(re)) {
+    if (out.some((v) => v.id === m[1])) continue;
+    let title = m[2];
+    try { title = JSON.parse('"' + title + '"'); } catch {}
+    out.push({ id: m[1], title: title.slice(0, 200) });
+    if (out.length >= 5) break;
+  }
+  return out;
+}
+
+async function playAction(q) {
+  try {
+    const videos = await findVideos(q);
+    if (videos.length) return { type: "play_youtube", query: q, videos, url: "https://www.youtube.com/watch?v=" + videos[0].id, label: videos[0].title };
+  } catch (e) { console.warn("YouTube lookup failed:", e?.message); }
+  return null;
 }
 
 const MODELS = (process.env.GEMINI_MODELS || "gemini-2.5-flash,gemini-3.1-flash-lite")
@@ -64,7 +114,16 @@ export async function POST(request) {
         .join("")
         .trim();
       if (text) {
-        const { reply, actions } = extractActions(text);
+        let { reply, actions, play } = extractActions(text);
+        if (play) {
+          const a = await playAction(play);
+          if (a) { actions = [a]; reply = reply || `Playing ${play}, Sir.`; }
+          else {
+            // Could not find a video: be honest and open the search page instead.
+            actions = [{ type: "open_url", url: searchUrl(play), label: "youtube.com" }];
+            reply = `I couldn't start the player, Sir. Opening YouTube results for ${play}.`;
+          }
+        }
         return json({ reply: reply || (actions.length ? "Opening it now, Sir." : "I could not open that link, Sir."), actions, model });
       }
       lastError = `Empty reply (${cand?.finishReason || "no candidate"})`;
