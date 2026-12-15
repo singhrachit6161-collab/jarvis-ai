@@ -89,6 +89,19 @@ class MobileBridge extends PlatformBridge {
     return CommandResult.rejected('Unsupported action ${task.action}.');
   }
 
+  /// Quick mode: JARVIS chose a link (a website, or a YouTube video, which opens and plays in the
+  /// YouTube app). Only http(s) links are opened.
+  @override
+  Future<bool> openExternal(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null || !(uri.scheme == 'https' || uri.scheme == 'http') || uri.host.isEmpty) return false;
+    try {
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      return false;
+    }
+  }
+
   @override
   Future<void> notify(String title, String body) => _notifications.show(
         id: _nid++,

@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 
 import '../api/api_client.dart';
 import '../api/models.dart';
@@ -47,10 +49,18 @@ class JarvisController extends ChangeNotifier {
   /// Set by the UI: shows a confirmation dialog and resolves to the user's answer.
   Future<bool> Function(String question)? confirmHandler;
 
-  JarvisController({required this.bridge, required this.defaultServerUrl});
+  /// Quick mode (no account, no own server): chat and voice through the JARVIS website's API.
+  /// Override at build time with --dart-define=JARVIS_QUICK_URL=https://...
+  final String quickUrl;
+
+  JarvisController({required this.bridge, required this.defaultServerUrl,
+      this.quickUrl = const String.fromEnvironment('JARVIS_QUICK_URL', defaultValue: 'https://jarvis-ai-smoky-ten.vercel.app')});
+
+  /// True when the app runs without an account, using [quickUrl].
+  bool get quickMode => api.session == null && prefs.get<bool>('quick_mode') == true;
 
   String get serverUrl => prefs.get<String>('server_url') ?? defaultServerUrl;
-  bool get signedIn => api.session != null;
+  bool get signedIn => api.session != null || prefs.get<bool>('quick_mode') == true;
   String? get deviceId => api.deviceId;
   String get displayName => (profile?['profile'] as Map?)?['display_name'] as String? ?? 'Sir';
 
@@ -80,8 +90,19 @@ class JarvisController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Start without an account: JARVIS answers through [quickUrl]. Memory, history on other devices and
+  /// remote commands need your own JARVIS server and an account (sign out to switch).
+  Future<void> startQuickMode() async {
+    lastError = null;
+    await prefs.set('quick_mode', true);
+    messages = [];
+    conversationId = null;
+    notifyListeners();
+  }
+
   Future<void> signIn(String email, String password, {bool create = false, String? name}) async {
     lastError = null;
+    await prefs.set('quick_mode', false);
     if (create) {
       await api.signUp(email, password, displayName: name);
     } else {
@@ -149,6 +170,7 @@ class JarvisController extends ChangeNotifier {
   }
 
   Future<void> signOut({bool localOnly = false}) async {
+    await prefs.set('quick_mode', false);
     await realtime?.dispose();
     realtime = null;
     await _evSub?.cancel();
@@ -394,6 +416,8 @@ class JarvisController extends ChangeNotifier {
     messages.add(reply);
     _setState(AssistantState.thinking, 'Thinking…');
 
+    if (quickMode) return _sendQuick(reply);
+
     final local = brain == Brain.local ? bridge.localBrain : null;
     final useLocal = local != null && await local.available();
     final stream = useLocal
@@ -442,6 +466,51 @@ class JarvisController extends ChangeNotifier {
       reply.streaming = false;
       if (reply.content.isEmpty) messages.remove(reply);
       lastError = e is ApiException ? e.message : 'Connection problem: $e';
+      _setState(AssistantState.error, lastError!);
+    }
+    notifyListeners();
+  }
+
+  /// Quick mode: one request to the website's /api/chat with the recent conversation.
+  Future<void> _sendQuick(ChatMessage reply) async {
+    try {
+      final history = messages
+          .where((m) => m != reply && m.content.trim().isNotEmpty && (m.role == 'user' || m.role == 'assistant'))
+          .toList();
+      final recent = history.length > 20 ? history.sublist(history.length - 20) : history;
+      final r = await http
+          .post(Uri.parse('$quickUrl/api/chat'),
+              headers: {'content-type': 'application/json'},
+              body: jsonEncode({'messages': recent.map((m) => {'role': m.role, 'content': m.content}).toList()}))
+          .timeout(const Duration(seconds: 60));
+      final data = jsonDecode(utf8.decode(r.bodyBytes));
+      if (r.statusCode != 200 || data is! Map) {
+        throw ApiException(r.statusCode, (data is Map ? data['error'] : null)?.toString() ?? 'JARVIS is unavailable (${r.statusCode}).');
+      }
+      reply.content = (data['reply'] ?? '').toString();
+      reply.streaming = false;
+      providerLabel = data['model']?.toString();
+      notifyListeners();
+      // Act on what JARVIS chose to open: a website, or a video (opens in the YouTube app and plays).
+      for (final a in (data['actions'] as List? ?? const [])) {
+        if (a is! Map) continue;
+        final url = a['type'] == 'play_youtube' ? a['url']?.toString() : a['type'] == 'open_url' ? a['url']?.toString() : null;
+        final uri = Uri.tryParse(url ?? '');
+        if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.isNotEmpty) {
+          if (!await bridge.openExternal(uri.toString())) toolFeed.add('Could not open ${uri.host}');
+          break;
+        }
+      }
+      if (voiceReplies && reply.content.isNotEmpty) {
+        _setState(AssistantState.speaking, 'Speaking…');
+        final hindi = RegExp(r'[\u0900-\u097F]').hasMatch(reply.content);
+        await bridge.speak(_speakable(reply.content), language: hindi ? 'hi' : 'en');
+      }
+      _setState(AssistantState.idle, 'Standing by');
+    } catch (e) {
+      reply.streaming = false;
+      if (reply.content.isEmpty) messages.remove(reply);
+      lastError = e is ApiException ? e.message : 'No internet connection? ($e)';
       _setState(AssistantState.error, lastError!);
     }
     notifyListeners();

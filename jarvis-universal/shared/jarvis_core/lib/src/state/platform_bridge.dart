@@ -41,6 +41,10 @@ abstract class PlatformBridge {
   /// Emergency stop requested from any device: abort automation immediately.
   Future<void> emergencyStop() async {}
 
+  /// Quick mode: open a link the AI chose (a website, or a YouTube video to play) on this device.
+  /// Return false if not supported. Implementations must only open http(s) links.
+  Future<bool> openExternal(String url) async => false;
+
   /// Local AI brain (desktop agent with Ollama), if this platform has one.
   LocalBrain? get localBrain => null;
 }

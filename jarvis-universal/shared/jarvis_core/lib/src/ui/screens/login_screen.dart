@@ -112,6 +112,20 @@ class _LoginScreenState extends State<LoginScreen> {
                         ]),
                       ]),
                     ),
+                    const SizedBox(height: 14),
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : () => widget.c.startQuickMode(),
+                      icon: const Icon(Icons.bolt_rounded),
+                      label: const Text('START WITHOUT AN ACCOUNT'),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        'Talk to JARVIS right away. Sign in to your own JARVIS server later for memory and control of your other devices.',
+                        textAlign: TextAlign.center,
+                        style: t.bodySmall?.copyWith(color: JColors.dim),
+                      ),
+                    ),
                     if (widget.c.lastError != null) ...[
                       const SizedBox(height: 12),
                       Text(widget.c.lastError!, style: const TextStyle(color: JColors.amber), textAlign: TextAlign.center),

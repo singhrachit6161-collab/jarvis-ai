@@ -547,9 +547,13 @@ class _SettingsPanelState extends State<SettingsPanel> {
       const SizedBox(height: 10),
       const JLabel('Account'),
       ListTile(
-        title: Text(c.api.session?.email ?? ''),
-        subtitle: Text('Server: ${c.serverUrl}', style: const TextStyle(color: JColors.dim, fontSize: 12)),
-        trailing: TextButton(onPressed: () => c.signOut(), child: const Text('Sign out')),
+        title: Text(c.quickMode ? 'Quick mode (no account)' : c.api.session?.email ?? ''),
+        subtitle: Text(
+            c.quickMode
+                ? 'Chat and voice through ${Uri.parse(c.quickUrl).host}. Sign in to your own JARVIS server for memory and your other devices.'
+                : 'Server: ${c.serverUrl}',
+            style: const TextStyle(color: JColors.dim, fontSize: 12)),
+        trailing: TextButton(onPressed: () => c.signOut(), child: Text(c.quickMode ? 'Sign in' : 'Sign out')),
       ),
       const SizedBox(height: 20),
     ]);
