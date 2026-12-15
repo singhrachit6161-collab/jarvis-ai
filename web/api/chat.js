@@ -1,6 +1,21 @@
 import { SYSTEM_PROMPT } from "./_persona.js";
 import { checkAccess, json } from "./_util.js";
 
+// "[[open: https://...]]" lines the model adds when the user asks to open a site.
+const OPEN_TAG = /\[\[\s*open\s*:\s*([^\]\s]+)\s*\]\]/gi;
+
+export function extractActions(text) {
+  const actions = [];
+  for (const m of text.matchAll(OPEN_TAG)) {
+    try {
+      const u = new URL(m[1]);
+      if ((u.protocol === "https:" || u.protocol === "http:") && u.hostname.includes(".") && m[1].length <= 2000 && !actions.length)
+        actions.push({ type: "open_url", url: u.href, label: u.hostname.replace(/^www\./, "") });
+    } catch { /* not a URL: ignore */ }
+  }
+  return { reply: text.replace(OPEN_TAG, "").trim(), actions };
+}
+
 const MODELS = (process.env.GEMINI_MODELS || "gemini-2.5-flash,gemini-3.1-flash-lite")
   .split(",")
   .map((m) => m.trim())
@@ -51,7 +66,10 @@ export async function POST(request) {
         .map((p) => p.text || "")
         .join("")
         .trim();
-      if (text) return json({ reply: text, model });
+      if (text) {
+        const { reply, actions } = extractActions(text);
+        return json({ reply: reply || (actions.length ? "Opening it now, Sir." : "I could not open that link, Sir."), actions, model });
+      }
       lastError = `Empty reply (${cand?.finishReason || "no candidate"})`;
     } else {
       lastError = data?.error?.message || `HTTP ${r.status}`;
