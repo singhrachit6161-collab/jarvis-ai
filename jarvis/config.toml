@@ -1,0 +1,40 @@
+# OpenJarvis configuration for the futuristic JARVIS assistant.
+# install.sh copies this to ~/.openjarvis/config.toml.
+
+[engine]
+default = "cloud"          # Claude via ANTHROPIC_API_KEY
+
+[engine.ollama]
+# host = "http://localhost:11434"
+
+[intelligence]
+default_model = "claude-opus-5-5"   # cheaper: "claude-sonnet-5-5"
+fallback_model = ""                  # e.g. "qwen3.5:2b" if Ollama is installed
+
+[agent]
+default_agent = "orchestrator"      # multi-turn tool-calling agent
+max_turns = 40
+context_from_memory = true
+
+[tools]
+enabled = [
+  "think", "file_read", "file_write", "apply_patch", "shell_exec",
+  "code_interpreter", "repl", "calculator",
+  "web_search", "http_request",
+  "browser_navigate", "browser_click", "browser_type", "browser_extract",
+  "browser_screenshot", "browser_axtree",
+  "git_status", "git_diff", "git_log", "git_commit",
+  "pdf_extract",
+]
+
+[tools.storage]
+default_backend = "sqlite"
+
+[tools.mcp]
+enabled = true
+
+[tools.browser]
+headless = true
+
+[security]
+profile = "personal"
