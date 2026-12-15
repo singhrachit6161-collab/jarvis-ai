@@ -12,7 +12,7 @@ from app import db
 from app.deps import audit, current_principal
 from app.hub import hub
 from app.security import Principal, encrypt
-from app.services import store
+from app.services import push, store
 
 router = APIRouter(prefix="/v1", tags=["data"])
 
@@ -194,7 +194,12 @@ async def create_task(body: TaskIn, p: Principal = Depends(current_principal)) -
             p.user_id, body.kind, body.title, payload, p.device_id, body.target_device, status, body.due_at)
     task = db.row(r)
     if body.target_device:
-        await hub.send_to_device(p.user_id, body.target_device, {"type": "task.new", "task": task})
+        delivered = await hub.send_to_device(p.user_id, body.target_device, {"type": "task.new", "task": task})
+        if not delivered and body.kind in ("notify", "todo"):
+            # Offline iPhone: wake it with a push (if APNs is configured). The app marks the task done
+            # when it next connects and catches up.
+            await push.notify_device(p.user_id, body.target_device, body.title, body.body or "",
+                                     {"task_id": task["id"]})
     await hub.publish(p.user_id, {"type": "task.updated", "task": task})
     return task
 

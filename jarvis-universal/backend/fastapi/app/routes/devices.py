@@ -56,16 +56,22 @@ async def list_devices(p: Principal = Depends(current_principal)) -> list[dict]:
 class DevicePatch(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=80)
     capabilities: list[str] | None = Field(default=None, max_length=100)
+    # APNs token (iOS). Only the device itself may set it; "" clears it. Never returned by the API.
+    push_token: str | None = Field(default=None, pattern=r"^([0-9a-f]{64,200})?$")
 
 
 @router.patch("/{device_id}")
 async def update(device_id: str, body: DevicePatch, p: Principal = Depends(current_principal)) -> dict:
     if p.via_device_token and p.device_id != device_id:
         raise HTTPException(403, "A device can only update itself.")
+    if body.push_token is not None and p.device_id != device_id:
+        raise HTTPException(403, "Only the device itself can register its push token.")
     async with db.user_tx(p.user_id) as conn:
         r = await conn.fetchrow(
-            f"update jarvis.devices set name = coalesce($2, name), capabilities = coalesce($3, capabilities) "
-            f"where id = $1::uuid and revoked_at is null returning {COLS}", device_id, body.name, body.capabilities)
+            f"update jarvis.devices set name = coalesce($2, name), capabilities = coalesce($3, capabilities), "
+            f"push_token = case when $4::text is null then push_token else nullif($4::text, '') end "
+            f"where id = $1::uuid and revoked_at is null returning {COLS}",
+            device_id, body.name, body.capabilities, body.push_token)
     if not r:
         raise HTTPException(404, "Device not found.")
     return db.row(r)

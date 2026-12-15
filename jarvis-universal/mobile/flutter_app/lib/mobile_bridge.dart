@@ -8,7 +8,7 @@ import 'package:jarvis_core/jarvis_core.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'android_native.dart';
+import 'native_bridge.dart';
 
 /// Android / iOS bridge. Phone actions use only official, permission-based mechanisms:
 /// opening links via the OS, local notifications, the platform speech recognizer and TTS, and
@@ -33,7 +33,7 @@ class MobileBridge extends PlatformBridge {
       await _notifications
           .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
           ?.requestNotificationsPermission();
-      accessibilityOn = await AndroidNative.accessibilityEnabled();
+      accessibilityOn = await NativeBridge.accessibilityEnabled();
     }
     try {
       await _tts.awaitSpeakCompletion(true);
@@ -43,7 +43,7 @@ class MobileBridge extends PlatformBridge {
   /// Re-check optional permissions (call when the app returns to the foreground).
   Future<bool> refreshPermissions() async {
     final before = accessibilityOn;
-    if (AndroidNative.supported) accessibilityOn = await AndroidNative.accessibilityEnabled();
+    if (NativeBridge.supported) accessibilityOn = await NativeBridge.accessibilityEnabled();
     return before != accessibilityOn;
   }
 
@@ -76,14 +76,14 @@ class MobileBridge extends PlatformBridge {
         return ok ? CommandResult.done('Opened ${uri.host}.') : CommandResult.failed('Could not open the link.');
       case 'phone_action':
         final name = task.args['name']?.toString() ?? '';
-        final allowed = await AndroidNative.globalActions();
+        final allowed = await NativeBridge.globalActions();
         if (!allowed.contains(name)) {
           return CommandResult.rejected('Unknown phone action "$name". Allowed: ${allowed.join(', ')}.');
         }
         if (!await confirm('Allow JARVIS to press "${name.replaceAll('_', ' ')}" on this phone?')) {
           return CommandResult.rejected('You declined on the phone.');
         }
-        final err = await AndroidNative.globalAction(name);
+        final err = await NativeBridge.globalAction(name);
         return err == null ? CommandResult.done('Done: $name.') : CommandResult.failed(err);
     }
     return CommandResult.rejected('Unsupported action ${task.action}.');

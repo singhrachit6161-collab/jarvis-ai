@@ -121,6 +121,14 @@ class JarvisController extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// iOS: register this device's APNs token so the server can notify it while the app is closed.
+  Future<void> setPushToken(String token) async {
+    if (!signedIn || api.deviceId == null || token.isEmpty) return;
+    try {
+      await api.updateDevice(api.deviceId!, pushToken: token);
+    } catch (_) {}
+  }
+
   Future<void> _ensureDevice() async {
     final uid = api.session!.userId;
     if (api.deviceId != null) {

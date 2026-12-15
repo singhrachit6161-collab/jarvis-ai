@@ -3,19 +3,23 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
-/// Android-only native features (see android/app/src/main/kotlin/.../MainActivity.kt).
-/// Every method is a no-op returning false/null on other platforms.
-class AndroidNative {
+/// Native phone features over two channels with the same names on both platforms:
+///   Android: android/app/src/main/kotlin/ai/jarvis/jarvis_mobile/MainActivity.kt
+///   iOS:     ios/Runner/JarvisNative.swift
+/// Android-only methods are no-ops returning false/null elsewhere.
+class NativeBridge {
   static const _m = MethodChannel('jarvis/native');
   static const _events = EventChannel('jarvis/actions');
 
   /// Tests can force the Android code paths on other hosts.
   static bool? debugSupported;
   static bool get supported => debugSupported ?? Platform.isAndroid;
+  static bool get isIOS => Platform.isIOS;
 
-  /// Actions from the Quick Settings tile, floating bubble, notification buttons and share sheet:
-  /// {'action': 'listen' | 'open' | 'stop' | 'share', 'text': '...'(share only)}
-  static Stream<Map<String, String>> get actions => supported
+  /// Actions from outside the app. Android: Quick Settings tile, floating bubble, notification buttons,
+  /// share sheet. iOS: Siri / Shortcuts, widgets, share extension, jarvis:// links, and the APNs token.
+  /// {'action': 'listen' | 'open' | 'stop' | 'share' | 'push_token', 'text': ..., 'token': ...}
+  static Stream<Map<String, String>> get actions => (supported || isIOS)
       ? _events.receiveBroadcastStream().map((e) => Map<String, String>.from(e as Map))
       : const Stream.empty();
 
@@ -53,6 +57,27 @@ class AndroidNative {
       return await _m.invokeMethod<String?>('globalAction', {'name': name});
     } on PlatformException catch (e) {
       return e.message ?? 'Failed';
+    }
+  }
+
+  // ---------------- iOS ----------------
+  /// Show JARVIS's latest reply on the Home / Lock Screen widget.
+  static Future<void> updateWidget(String text) async {
+    if (!isIOS) return;
+    try {
+      await _m.invokeMethod('updateWidget', {'text': text});
+    } on PlatformException {
+      // widget extension not installed
+    }
+  }
+
+  /// Ask for notification permission and register with APNs; the token arrives as a 'push_token' action.
+  static Future<bool> registerPush() async {
+    if (!isIOS) return false;
+    try {
+      return await _m.invokeMethod<bool>('registerPush') ?? false;
+    } on PlatformException {
+      return false;
     }
   }
 }

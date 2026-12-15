@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:jarvis_core/jarvis_core.dart';
 
-import 'android_native.dart';
+import 'native_bridge.dart';
 import 'mobile_bridge.dart';
 
 /// Server address can be baked in at build time:  flutter build apk --dart-define=JARVIS_SERVER=https://jarvis.example.com
@@ -38,16 +38,43 @@ class _MobileAppState extends State<MobileApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _actions = AndroidNative.actions.listen(_onAction);
+    _actions = NativeBridge.actions.listen(_onAction);
     _refreshNative();
-    if (c.prefs.get<bool>('android_service') == true) AndroidNative.startService();
+    if (c.prefs.get<bool>('android_service') == true) NativeBridge.startService();
+    c.addListener(_onController);
+    _onController();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _actions?.cancel();
+    c.removeListener(_onController);
     super.dispose();
+  }
+
+  String? _widgetText, _pushSentFor;
+  bool _pushAsked = false;
+
+  /// iOS: keep the widget's "last reply" current, and register for push once signed in.
+  void _onController() {
+    if (!NativeBridge.isIOS || !c.signedIn) return;
+    if (!c.busy && c.messages.isNotEmpty && c.messages.last.role == 'assistant') {
+      final text = c.messages.last.content.trim();
+      if (text.isNotEmpty && text != _widgetText) {
+        _widgetText = text;
+        NativeBridge.updateWidget(text);
+      }
+    }
+    if (!_pushAsked) {
+      _pushAsked = true;
+      NativeBridge.registerPush();
+    }
+    final token = c.prefs.get<String>('push_token');
+    if (token != null && c.api.deviceId != null && _pushSentFor != '${c.api.deviceId}:$token') {
+      _pushSentFor = '${c.api.deviceId}:$token';
+      c.setPushToken(token);
+    }
   }
 
   @override
@@ -57,11 +84,11 @@ class _MobileAppState extends State<MobileApp> with WidgetsBindingObserver {
   }
 
   Future<void> _refreshNative() async {
-    if (!AndroidNative.supported) return;
+    if (!NativeBridge.supported) return;
     final changed = await widget.bridge.refreshPermissions();
-    final service = await AndroidNative.serviceRunning();
-    final bubble = await AndroidNative.bubbleShowing();
-    final overlay = await AndroidNative.canDrawOverlays();
+    final service = await NativeBridge.serviceRunning();
+    final bubble = await NativeBridge.bubbleShowing();
+    final overlay = await NativeBridge.canDrawOverlays();
     if (mounted) {
       setState(() {
         _service = service;
@@ -72,12 +99,17 @@ class _MobileAppState extends State<MobileApp> with WidgetsBindingObserver {
     if (changed) await c.syncCapabilities();
     // the user just granted "display over other apps" after asking for the bubble
     if (overlay && !bubble && c.prefs.get<bool>('android_bubble') == true) {
-      final ok = await AndroidNative.showBubble();
+      final ok = await NativeBridge.showBubble();
       if (mounted) setState(() => _bubble = ok);
     }
   }
 
   Future<void> _onAction(Map<String, String> a) async {
+    if (a['action'] == 'push_token') {
+      await c.prefs.set('push_token', a['token'] ?? '');
+      _onController();
+      return;
+    }
     if (!c.signedIn) return; // the login screen is showing; nothing to do yet
     switch (a['action']) {
       case 'listen':
@@ -98,7 +130,7 @@ class _MobileAppState extends State<MobileApp> with WidgetsBindingObserver {
 
   Future<void> _toggleService(bool on) async {
     await c.prefs.set('android_service', on);
-    on ? await AndroidNative.startService() : await AndroidNative.stopService();
+    on ? await NativeBridge.startService() : await NativeBridge.stopService();
     await Future.delayed(const Duration(milliseconds: 300));
     await _refreshNative();
   }
@@ -106,12 +138,12 @@ class _MobileAppState extends State<MobileApp> with WidgetsBindingObserver {
   Future<void> _toggleBubble(bool on) async {
     await c.prefs.set('android_bubble', on);
     if (!on) {
-      await AndroidNative.hideBubble();
-    } else if (!await AndroidNative.canDrawOverlays()) {
+      await NativeBridge.hideBubble();
+    } else if (!await NativeBridge.canDrawOverlays()) {
       _snack('Allow "Display over other apps" for JARVIS, then come back.');
-      await AndroidNative.openOverlaySettings();
+      await NativeBridge.openOverlaySettings();
     } else {
-      await AndroidNative.showBubble();
+      await NativeBridge.showBubble();
     }
     await _refreshNative();
   }
@@ -119,7 +151,7 @@ class _MobileAppState extends State<MobileApp> with WidgetsBindingObserver {
   Future<void> _accessibility(BuildContext ctx) async {
     if (widget.bridge.accessibilityOn) {
       _snack('Turn it off in Settings > Accessibility > JARVIS actions.');
-      await AndroidNative.openAccessibilitySettings();
+      await NativeBridge.openAccessibilitySettings();
       return;
     }
     final ok = await confirmDialog(
@@ -132,7 +164,7 @@ class _MobileAppState extends State<MobileApp> with WidgetsBindingObserver {
           'You can turn this off at any time in Settings > Accessibility.',
       ok: 'Open settings',
     );
-    if (ok) await AndroidNative.openAccessibilitySettings();
+    if (ok) await NativeBridge.openAccessibilitySettings();
   }
 
   @override
@@ -140,7 +172,7 @@ class _MobileAppState extends State<MobileApp> with WidgetsBindingObserver {
         c: c,
         navigatorKey: _nav,
         extraSettings: (ctx) => [
-          if (AndroidNative.supported) ...[
+          if (NativeBridge.supported) ...[
             const SizedBox(height: 10),
             const JLabel('This phone'),
             SwitchListTile(

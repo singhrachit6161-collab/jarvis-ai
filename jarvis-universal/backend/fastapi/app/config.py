@@ -46,6 +46,13 @@ class Settings:
     default_city: str = field(default_factory=lambda: _env("DEFAULT_CITY", "New Delhi"))
     remote_command_wait: float = field(default_factory=lambda: float(_env("REMOTE_COMMAND_WAIT", "25")))
 
+    # Optional iOS push (Apple Developer Program membership needed): token-based APNs auth with a .p8 key.
+    apns_key_file: str = field(default_factory=lambda: _env("APNS_KEY_FILE"))
+    apns_key_id: str = field(default_factory=lambda: _env("APNS_KEY_ID"))
+    apns_team_id: str = field(default_factory=lambda: _env("APNS_TEAM_ID"))
+    apns_topic: str = field(default_factory=lambda: _env("APNS_TOPIC", "ai.jarvis.jarvisMobile"))
+    apns_sandbox: bool = field(default_factory=lambda: _env("APNS_SANDBOX", "true").lower() == "true")
+
     def server_key(self, provider: str) -> str:
         return _env({"gemini": "GEMINI_API_KEY", "groq": "GROQ_API_KEY", "openrouter": "OPENROUTER_API_KEY"}.get(provider, ""))
 

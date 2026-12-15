@@ -121,8 +121,12 @@ class JarvisApi {
 
   Future<List<Device>> devices() async =>
       ((await get('/v1/devices')) as List).map((e) => Device.fromJson((e as Map).cast())).toList();
-  Future<void> updateDevice(String id, {String? name, List<String>? capabilities}) =>
-      patch('/v1/devices/$id', {if (name != null) 'name': name, if (capabilities != null) 'capabilities': capabilities});
+  Future<void> updateDevice(String id, {String? name, List<String>? capabilities, String? pushToken}) =>
+      patch('/v1/devices/$id', {
+        if (name != null) 'name': name,
+        if (capabilities != null) 'capabilities': capabilities,
+        if (pushToken != null) 'push_token': pushToken,
+      });
   Future<void> revokeDevice(String id) => delete('/v1/devices/$id');
 
   // ---------------- conversations ----------------

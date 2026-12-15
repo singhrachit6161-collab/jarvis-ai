@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jarvis_core/jarvis_core.dart';
-import 'package:jarvis_mobile/android_native.dart';
+import 'package:jarvis_mobile/native_bridge.dart';
 import 'package:jarvis_mobile/mobile_bridge.dart';
 
 JarvisTask cmd(String action, Map<String, dynamic> args) => JarvisTask(
@@ -14,7 +14,7 @@ void main() {
 
   setUp(() {
     calls.clear();
-    AndroidNative.debugSupported = true;
+    NativeBridge.debugSupported = true;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(const MethodChannel('jarvis/native'), (call) async {
       calls.add(call);
