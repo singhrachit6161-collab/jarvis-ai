@@ -57,6 +57,8 @@ android {
         release {
             signingConfig = if (keyProps.containsKey("storeFile")) signingConfigs.getByName("release")
                             else signingConfigs.getByName("debug")
+            // keep ONNX Runtime (Hey JARVIS) intact when the release build shrinks the code
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }

@@ -56,12 +56,24 @@ class WakeWordService : Service() {
         @Volatile var lastError: String? = null
         @Volatile private var service: WakeWordService? = null
 
+        // Crash guard: set while the wake-word engine starts, cleared once it has processed audio.
+        // If it is still set on the next start, the engine crashed the app last time: do not start
+        // again (the app would close every time it opens), and say why instead.
+        private const val PREFS = "jarvis_wake"
+        private const val STARTING = "engine_starting"
+        private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
         fun hasMic(ctx: Context) =
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
         /** Must be called while the app is on screen (Android does not let the mic start from the background). */
         fun start(ctx: Context): Boolean {
             if (!hasMic(ctx)) { lastError = "Microphone permission is not granted."; return false }
+            if (prefs(ctx).getBoolean(STARTING, false)) {
+                prefs(ctx).edit().putBoolean(STARTING, false).commit()
+                lastError = "Hey JARVIS stopped unexpectedly last time on this phone, so it was turned off. Turn it on again to retry."
+                return false
+            }
             val i = Intent(ctx, WakeWordService::class.java)
             return try {
                 if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
@@ -128,11 +140,14 @@ class WakeWordService : Service() {
 
     @SuppressLint("MissingPermission")   // checked in start()
     private fun loop() {
+        prefs(this).edit().putBoolean(STARTING, true).commit()
+        var engineOk = false
         val detector = try {
             HeyJarvisDetector(asset("melspectrogram.onnx"), asset("embedding_model.onnx"), asset("hey_jarvis_v0.1.onnx"))
         } catch (e: Throwable) {
             lastError = "Wake word model failed to load: ${e.message}"
             Log.e(TAG, "model", e)
+            prefs(this).edit().putBoolean(STARTING, false).commit()
             stopSelf(); return
         }
         val frame = ShortArray(HeyJarvisDetector.FRAME)
@@ -161,7 +176,9 @@ class WakeWordService : Service() {
                     got += n
                 }
                 if (got < frame.size) { rec.run { stop(); release() }; rec = null; Thread.sleep(500); continue }
-                if (detector.process(frame) >= THRESHOLD) {
+                val score = detector.process(frame)
+                if (!engineOk) { engineOk = true; prefs(this).edit().putBoolean(STARTING, false).apply() }
+                if (score >= THRESHOLD) {
                     holdUntil = SystemClock.elapsedRealtime() + AUTO_RESUME_MS
                     rec.run { stop(); release() }; rec = null
                     onWake()

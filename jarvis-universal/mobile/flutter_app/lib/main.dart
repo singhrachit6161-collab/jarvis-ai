@@ -42,7 +42,17 @@ class _MobileAppState extends State<MobileApp> with WidgetsBindingObserver {
     _refreshNative();
     if (c.prefs.get<bool>('android_service') == true) NativeBridge.startService();
     // "Hey JARVIS" can only (re)start while the app is on screen, so turn it back on at launch.
-    if (c.prefs.get<bool>('android_wake') == true) NativeBridge.startWakeWord().then((_) => _refreshNative());
+    if (c.prefs.get<bool>('android_wake') == true) {
+      NativeBridge.startWakeWord().then((ok) async {
+        if (!ok) {
+          // e.g. it crashed last time: leave it off and say why
+          await c.prefs.set('android_wake', false);
+          final why = await NativeBridge.wakeWordError();
+          if (why != null) _snack(why);
+        }
+        await _refreshNative();
+      });
+    }
     c.addListener(_onController);
     _onController();
   }
