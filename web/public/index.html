@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>JARVIS</title>
+<meta name="theme-color" content="#03070d" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #03070d;
+    --panel: rgba(10, 22, 36, 0.72);
+    --line: rgba(0, 229, 255, 0.18);
+    --cyan: #00e5ff;
+    --cyan-soft: #7af3ff;
+    --text: #d8f6ff;
+    --muted: #7d9bb0;
+    --warn: #ffb547;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background:
+      radial-gradient(1200px 600px at 50% -10%, rgba(0, 229, 255, 0.10), transparent 60%),
+      radial-gradient(800px 500px at 100% 100%, rgba(0, 120, 255, 0.08), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font: 15px/1.6 Inter, system-ui, sans-serif;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  body::before { /* subtle grid */
+    content: ""; position: fixed; inset: 0; pointer-events: none;
+    background-image:
+      linear-gradient(rgba(0,229,255,.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,.04) 1px, transparent 1px);
+    background-size: 44px 44px;
+    mask-image: radial-gradient(ellipse at center, #000 30%, transparent 80%);
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 22px; border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(8px); position: relative; z-index: 2;
+  }
+  .brand { font-family: Orbitron, sans-serif; font-weight: 700; letter-spacing: .22em;
+    color: var(--cyan); text-shadow: 0 0 14px rgba(0,229,255,.6); font-size: 18px; }
+  .status { display: flex; gap: 10px; align-items: center; }
+  .pill { font-size: 11px; letter-spacing: .14em; text-transform: uppercase;
+    border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; color: var(--cyan-soft);
+    background: rgba(0,229,255,.05); }
+  .pill.dot::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--cyan); margin-right: 7px; box-shadow: 0 0 8px var(--cyan); vertical-align: 1px; }
+  .toggle { cursor: pointer; user-select: none; }
+  .toggle[aria-pressed="false"] { color: var(--muted); }
+
+  main { flex: 1; display: grid; grid-template-columns: 340px 1fr; min-height: 0; position: relative; z-index: 1; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } .side { display: none; } .mini-core { display: flex !important; } }
+
+  .side { border-right: 1px solid var(--line); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 26px; padding: 30px; }
+  .core { position: relative; width: 220px; height: 220px; }
+  .core .ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid transparent; }
+  .core .r1 { border-top-color: var(--cyan); border-bottom-color: rgba(0,229,255,.3); animation: spin 6s linear infinite; }
+  .core .r2 { inset: 22px; border: 2px dashed rgba(0,229,255,.45); animation: spin 14s linear infinite reverse; }
+  .core .r3 { inset: 46px; border: 1px dotted rgba(122,243,255,.6); animation: spin 9s linear infinite; }
+  .core .heart { position: absolute; inset: 78px; border-radius: 50%;
+    background: radial-gradient(circle, #fff 0%, #bff9ff 30%, var(--cyan) 60%, rgba(0,229,255,0) 72%);
+    box-shadow: 0 0 40px 10px rgba(0,229,255,.55), 0 0 90px 30px rgba(0,229,255,.18);
+    animation: breathe 3.2s ease-in-out infinite; }
+  body.thinking .core .r1 { animation-duration: 1.2s; }
+  body.thinking .core .heart { animation-duration: .9s; }
+  body.speaking .core .heart { animation: talk .35s ease-in-out infinite alternate; }
+  body.listening .core .heart { background: radial-gradient(circle, #fff 0%, #ffe3b0 30%, var(--warn) 60%, rgba(255,181,71,0) 72%);
+    box-shadow: 0 0 40px 10px rgba(255,181,71,.5); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes breathe { 50% { transform: scale(.86); opacity: .85; } }
+  @keyframes talk { from { transform: scale(.8); } to { transform: scale(1.08); } }
+  .state { font-family: Orbitron, sans-serif; letter-spacing: .3em; font-size: 12px; color: var(--cyan-soft); text-transform: uppercase; }
+  .hint { color: var(--muted); font-size: 13px; text-align: center; max-width: 260px; }
+
+  .chat { display: flex; flex-direction: column; min-height: 0; }
+  .mini-core { display: none; justify-content: center; padding: 14px 0 0; }
+  .mini-core .core { width: 90px; height: 90px; }
+  .mini-core .core .r2 { inset: 9px; } .mini-core .core .r3 { inset: 19px; } .mini-core .core .heart { inset: 31px; }
+  #log { flex: 1; overflow-y: auto; padding: 26px clamp(16px, 4vw, 56px); display: flex; flex-direction: column; gap: 18px; }
+  .msg { max-width: 860px; width: fit-content; padding: 13px 17px; border-radius: 14px; border: 1px solid var(--line);
+    background: var(--panel); animation: rise .25s ease-out; overflow-wrap: anywhere; }
+  .msg.user { align-self: flex-end; background: rgba(0,229,255,.09); border-color: rgba(0,229,255,.35); }
+  .msg.jarvis { align-self: flex-start; }
+  .msg.error { border-color: rgba(255,181,71,.5); color: #ffd79a; }
+  .who { font-family: Orbitron, sans-serif; font-size: 10px; letter-spacing: .25em; color: var(--cyan); margin-bottom: 4px; }
+  .msg p { margin: .4em 0; } .msg p:first-of-type { margin-top: 0; }
+  .msg code { font-family: "JetBrains Mono", monospace; font-size: 13px; background: rgba(0,229,255,.08); padding: 1px 5px; border-radius: 5px; }
+  .codebox { margin: 10px 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #02060b; }
+  .codebar { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; font-size: 11px; color: var(--muted);
+    border-bottom: 1px solid var(--line); letter-spacing: .08em; text-transform: uppercase; }
+  .codebar button { background: none; border: 1px solid var(--line); color: var(--cyan-soft); border-radius: 6px; padding: 3px 9px; cursor: pointer; font: inherit; margin-left: 6px; }
+  .codebar button:hover { border-color: var(--cyan); }
+  .codebox pre { margin: 0; padding: 12px; overflow-x: auto; max-height: 420px; }
+  .codebox pre code { background: none; padding: 0; }
+  .preview { width: 100%; height: 480px; border: 0; background: #fff; display: block; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+
+  form { display: flex; gap: 10px; padding: 16px clamp(16px, 4vw, 56px) 22px; border-top: 1px solid var(--line); }
+  textarea { flex: 1; resize: none; height: 52px; max-height: 180px; padding: 14px 16px; border-radius: 12px;
+    border: 1px solid var(--line); background: rgba(5, 14, 24, .9); color: var(--text); font: inherit; outline: none; }
+  textarea:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(0,229,255,.12); }
+  .btn { width: 52px; height: 52px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0,229,255,.08);
+    color: var(--cyan); cursor: pointer; display: grid; place-items: center; transition: .15s; }
+  .btn:hover { border-color: var(--cyan); box-shadow: 0 0 14px rgba(0,229,255,.3); }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .btn.rec { color: var(--warn); border-color: var(--warn); box-shadow: 0 0 14px rgba(255,181,71,.35); }
+  .btn svg { width: 22px; height: 22px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">J.A.R.V.I.S</div>
+  <div class="status">
+    <span class="pill toggle" id="langBtn" title="Speech recognition language">EN-IN</span>
+    <span class="pill toggle" id="voiceBtn" aria-pressed="true" title="Speak replies aloud">Voice on</span>
+    <span class="pill dot">Online</span>
+  </div>
+</header>
+
+<main>
+  <aside class="side">
+    <div class="core"><div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div><div class="heart"></div></div>
+    <div class="state" id="state">Standing by</div>
+    <div class="hint">Type or tap the mic and speak. Ask me to design a page, write code, plan, or explain anything.</div>
+  </aside>
+
+  <section class="chat">
+    <div class="mini-core"><div class="core"><div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div><div class="heart"></div></div></div>
+    <div id="log" aria-live="polite"></div>
+    <form id="form">
+      <textarea id="input" placeholder="Command me…" autocomplete="off"></textarea>
+      <button class="btn" type="button" id="micBtn" title="Speak">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      </button>
+      <button class="btn" type="submit" id="sendBtn" title="Send">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l16-8-6 16-2.5-6.5z"/></svg>
+      </button>
+    </form>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const log = $("log"), input = $("input"), stateEl = $("state");
+const history = [];
+let voiceOn = localStorage.getItem("jarvis.voice") !== "off";
+let lang = localStorage.getItem("jarvis.lang") || "en-IN";
+let audio = null;
+
+function setState(s) {
+  document.body.classList.remove("thinking", "speaking", "listening");
+  if (s !== "idle") document.body.classList.add(s);
+  stateEl.textContent = { idle: "Standing by", thinking: "Processing", speaking: "Speaking", listening: "Listening" }[s];
+}
+
+function accessHeaders() {
+  const code = localStorage.getItem("jarvis.code");
+  return code ? { "x-access-code": code } : {};
+}
+
+async function api(path, body) {
+  let r = await fetch(path, { method: "POST", headers: { "content-type": "application/json", ...accessHeaders() }, body: JSON.stringify(body) });
+  if (r.status === 401) {
+    const code = prompt("Access code for JARVIS:");
+    if (!code) throw new Error("Access code required.");
+    localStorage.setItem("jarvis.code", code);
+    r = await fetch(path, { method: "POST", headers: { "content-type": "application/json", "x-access-code": code }, body: JSON.stringify(body) });
+  }
+  return r;
+}
+
+// --- tiny, safe markdown: code blocks, inline code, bold, paragraphs ---
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function render(text) {
+  const wrap = document.createElement("div");
+  const parts = text.split(/```(\w*)\n?([\s\S]*?)```/g);
+  for (let i = 0; i < parts.length; i += 3) {
+    const prose = parts[i].trim();
+    if (prose) {
+      for (const para of prose.split(/\n{2,}/)) {
+        const p = document.createElement("p");
+        p.innerHTML = esc(para)
+          .replace(/`([^`]+)`/g, "<code>$1</code>")
+          .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+          .replace(/\n/g, "<br>");
+        wrap.appendChild(p);
+      }
+    }
+    if (i + 2 < parts.length) wrap.appendChild(codeBox(parts[i + 1] || "code", parts[i + 2]));
+  }
+  return wrap;
+}
+function codeBox(lang, code) {
+  const box = document.createElement("div"); box.className = "codebox";
+  const bar = document.createElement("div"); bar.className = "codebar";
+  bar.innerHTML = `<span>${esc(lang)}</span><span></span>`;
+  const btns = bar.lastChild;
+  const pre = document.createElement("pre"); pre.innerHTML = `<code>${esc(code)}</code>`;
+  const copy = document.createElement("button"); copy.textContent = "Copy";
+  copy.onclick = () => { navigator.clipboard.writeText(code); copy.textContent = "Copied"; setTimeout(() => (copy.textContent = "Copy"), 1200); };
+  btns.appendChild(copy);
+  if (/^html?$/i.test(lang) || /^\s*<!doctype html|^\s*<html/i.test(code)) {
+    const prev = document.createElement("button"); prev.textContent = "Preview";
+    prev.onclick = () => {
+      const open = box.querySelector("iframe");
+      if (open) { open.remove(); pre.hidden = false; prev.textContent = "Preview"; return; }
+      const f = document.createElement("iframe"); f.className = "preview";
+      f.setAttribute("sandbox", "allow-scripts"); f.srcdoc = code;
+      pre.hidden = true; box.appendChild(f); prev.textContent = "Show code";
+    };
+    btns.appendChild(prev);
+  }
+  box.append(bar, pre);
+  return box;
+}
+
+function add(role, text) {
+  const m = document.createElement("div");
+  m.className = "msg " + role;
+  const who = document.createElement("div"); who.className = "who";
+  who.textContent = role === "user" ? "YOU" : role === "error" ? "SYSTEM" : "JARVIS";
+  m.appendChild(who);
+  m.appendChild(role === "user" ? Object.assign(document.createElement("p"), { textContent: text }) : render(text));
+  log.appendChild(m);
+  log.scrollTop = log.scrollHeight;
+}
+
+async function speak(text) {
+  if (!voiceOn) return setState("idle");
+  try {
+    const r = await api("/api/speak", { text });
+    if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.error || "Voice failed"); }
+    const url = URL.createObjectURL(await r.blob());
+    audio?.pause();
+    audio = new Audio(url);
+    audio.onended = audio.onerror = () => { setState("idle"); URL.revokeObjectURL(url); };
+    setState("speaking");
+    await audio.play();
+  } catch (e) {
+    console.warn(e); setState("idle");
+    if (!/play\(\)|user didn't interact/i.test(e.message)) add("error", "Voice unavailable: " + e.message);
+  }
+}
+
+async function send(text) {
+  text = text.trim();
+  if (!text) return;
+  audio?.pause();
+  add("user", text);
+  history.push({ role: "user", content: text });
+  input.value = ""; $("sendBtn").disabled = true; setState("thinking");
+  try {
+    const r = await api("/api/chat", { messages: history });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || "Request failed (" + r.status + ")");
+    history.push({ role: "assistant", content: data.reply });
+    add("jarvis", data.reply);
+    speak(data.reply);
+  } catch (e) {
+    history.pop();
+    add("error", e.message); setState("idle");
+  } finally {
+    $("sendBtn").disabled = false; input.focus();
+  }
+}
+
+$("form").addEventListener("submit", (e) => { e.preventDefault(); send(input.value); });
+input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input.value); } });
+
+// Voice toggle
+const voiceBtn = $("voiceBtn");
+function paintVoice() { voiceBtn.setAttribute("aria-pressed", voiceOn); voiceBtn.textContent = voiceOn ? "Voice on" : "Voice off"; }
+voiceBtn.onclick = () => { voiceOn = !voiceOn; localStorage.setItem("jarvis.voice", voiceOn ? "on" : "off"); if (!voiceOn) audio?.pause(); paintVoice(); };
+paintVoice();
+
+// Mic: browser speech recognition (Chrome/Edge/Safari), English-India or Hindi
+const langBtn = $("langBtn");
+function paintLang() { langBtn.textContent = lang === "hi-IN" ? "HINDI" : "EN-IN"; }
+langBtn.onclick = () => { lang = lang === "hi-IN" ? "en-IN" : "hi-IN"; localStorage.setItem("jarvis.lang", lang); paintLang(); };
+paintLang();
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const mic = $("micBtn");
+if (!SR) { mic.disabled = true; mic.title = "Speech input isn't supported in this browser"; }
+else {
+  let rec = null;
+  mic.onclick = () => {
+    if (rec) { rec.stop(); return; }
+    audio?.pause();
+    rec = new SR(); rec.lang = lang; rec.interimResults = true;
+    rec.onstart = () => { mic.classList.add("rec"); setState("listening"); };
+    rec.onresult = (e) => { input.value = [...e.results].map((r) => r[0].transcript).join(""); };
+    rec.onerror = (e) => { if (e.error !== "no-speech" && e.error !== "aborted") add("error", "Mic error: " + e.error); };
+    rec.onend = () => { mic.classList.remove("rec"); rec = null; setState("idle"); if (input.value.trim()) send(input.value); };
+    rec.start();
+  };
+}
+
+add("jarvis", "Namaste. JARVIS online — all systems operational. What shall we build today?");
+input.focus();
+</script>
+</body>
+</html>

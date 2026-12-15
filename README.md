@@ -45,3 +45,16 @@ JARVIS speaks with ElevenLabs's free "George" voice with Hindi pronunciation (se
 `jarvis/config.toml`; model and language via `ELEVENLABS_MODEL` / `ELEVENLABS_LANGUAGE`,
 defaults `eleven_turbo_v2_5` / `hi`). Set `ELEVENLABS_API_KEY` to your ElevenLabs key, then ask e.g.
 `jarvis ask -y "Say good morning out loud and save it as morning.mp3"`.
+
+## Web app (Vercel)
+
+`web/` is a browser version of JARVIS for Vercel: a futuristic chat UI with mic input
+(English-India or Hindi), spoken replies in the George + Hindi voice, and live previews
+of HTML designs. `web/api/chat.js` calls Gemini, `web/api/speak.js` calls ElevenLabs.
+
+Vercel project settings: Root Directory `web`, no framework, Node 22.x.
+Environment variables: `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`; optional `ACCESS_CODE`
+(asks visitors for a code), `GEMINI_MODELS`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL`,
+`ELEVENLABS_LANGUAGE`.
+
+The web app chats and designs, but unlike the CLI it cannot run code or edit files.
