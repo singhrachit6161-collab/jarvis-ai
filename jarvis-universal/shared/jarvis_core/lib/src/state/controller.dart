@@ -111,6 +111,16 @@ class JarvisController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Call when this device's capabilities change (e.g. a permission was granted), so other devices
+  /// and the AI see the new set.
+  Future<void> syncCapabilities() async {
+    if (!signedIn || api.deviceId == null) return;
+    try {
+      await api.updateDevice(api.deviceId!, capabilities: bridge.capabilities);
+      await loadDevices();
+    } catch (_) {}
+  }
+
   Future<void> _ensureDevice() async {
     final uid = api.session!.userId;
     if (api.deviceId != null) {

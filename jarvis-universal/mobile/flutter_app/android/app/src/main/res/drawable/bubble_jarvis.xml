@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Floating bubble: dark disc, cyan ring, glowing core -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="#E6050B14"/>
+            <stroke android:width="3dp" android:color="#FF22D3EE"/>
+        </shape>
+    </item>
+    <item android:top="18dp" android:bottom="18dp" android:left="18dp" android:right="18dp">
+        <shape android:shape="oval">
+            <gradient android:type="radial" android:gradientRadius="16dp"
+                android:startColor="#FFE0FBFF" android:centerColor="#FF22D3EE" android:endColor="#FF0E7490"/>
+        </shape>
+    </item>
+</layer-list>

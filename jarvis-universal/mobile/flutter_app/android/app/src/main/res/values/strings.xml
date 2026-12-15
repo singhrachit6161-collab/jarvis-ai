@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">JARVIS</string>
+    <string name="accessibility_description">Lets JARVIS press Back, Home, Recents, open notifications or quick settings, lock the screen, or take a screenshot when you ask it to. JARVIS does not read what is on your screen and cannot tap or type in other apps. You can turn this off at any time.</string>
+</resources>

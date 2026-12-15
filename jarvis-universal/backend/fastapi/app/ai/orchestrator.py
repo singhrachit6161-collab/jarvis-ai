@@ -66,6 +66,22 @@ async def user_providers(p: Principal) -> list[Provider]:
     return chain
 
 
+# Argument shapes for the actions devices advertise (devices still validate everything themselves).
+ACTION_ARGS = {
+    "open_app": '{"name": "chrome"}', "open_website": '{"url": "youtube.com"}', "open_folder": '{"folder": "downloads"}',
+    "youtube_search": '{"query": "..."}', "google_search_in_browser": '{"query": "..."}', "play_youtube": '{"query": "..."}',
+    "search_files": '{"pattern": "*.pdf", "folder": "documents"}', "set_volume": '{"action": "up|down|mute", "steps": 5}',
+    "set_brightness": '{"level": 70}', "type_text": '{"text": "..."}', "press_shortcut": '{"action": "copy"}',
+    "take_screenshot": "{}", "system_status": "{}", "notify": '{"title": "...", "body": "..."}',
+    "open_url": '{"url": "https://..."}',
+    "phone_action": '{"name": "back|home|recents|notifications|quick_settings|lock_screen|screenshot"}',
+}
+
+
+def _fmt_actions(caps: list[str]) -> str:
+    return ", ".join(f"{c} {ACTION_ARGS[c]}" if c in ACTION_ARGS else c for c in caps) or "no actions"
+
+
 async def _devices_block(p: Principal) -> str:
     async with db.user_tx(p.user_id) as conn:
         devs = db.rows(await conn.fetch(
@@ -74,7 +90,7 @@ async def _devices_block(p: Principal) -> str:
         return ""
     online = hub.online_devices(p.user_id)
     lines = [f"- {d['name']} ({d['platform']}, {'online' if d['id'] in online else 'offline'}"
-             f"{', the device the user is on now' if d['id'] == p.device_id else ''}): {', '.join(d['capabilities']) or 'no actions'}"
+             f"{', the device the user is on now' if d['id'] == p.device_id else ''}): {_fmt_actions(d['capabilities'])}"
              for d in devs]
     return "User's devices and the actions run_on_device can use on them:\n" + "\n".join(lines)
 
